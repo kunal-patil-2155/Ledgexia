@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports | Ledgexia Finance</title>
+  <meta name="description" content="Generate and export financial statements and tax-ready summaries.">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#6366f1">
+  <script>try{const t=localStorage.getItem('ledgexia_theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+
+  <!-- Core & Layout CSS -->
+  <link rel="stylesheet" href="css/core/variables.css">
+  <link rel="stylesheet" href="css/core/reset.css">
+  <link rel="stylesheet" href="css/core/typography.css">
+  <link rel="stylesheet" href="css/core/utilities.css">
+  <link rel="stylesheet" href="css/layout/sidebar.css">
+  <link rel="stylesheet" href="css/layout/topbar.css">
+  <link rel="stylesheet" href="css/layout/grid.css">
+  <link rel="stylesheet" href="css/layout/responsive.css">
+
+  <!-- Components CSS -->
+  <link rel="stylesheet" href="css/components/cards.css">
+  <link rel="stylesheet" href="css/components/buttons.css">
+  <link rel="stylesheet" href="css/components/forms.css">
+  <link rel="stylesheet" href="css/components/modals.css">
+  <link rel="stylesheet" href="css/components/badges.css">
+  <link rel="stylesheet" href="css/components/toast.css">
+
+  <!-- Page CSS -->
+  <link rel="stylesheet" href="css/pages/reports.css">
+</head>
+<body>
+
+  <div class="app-container">
+
+    <aside class="app-sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="dashboard.html" class="brand-logo">
+          <div class="brand-icon">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </div>
+          <div class="brand-text">Ledgexia<span>.</span></div>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Core Modules</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="dashboard.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Dashboard</span></a></li>
+            <li class="nav-item"><a href="transactions.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Transactions</span></a></li>
+            <li class="nav-item"><a href="budgets.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg><span>Budgets</span></a></li>
+            <li class="nav-item"><a href="goals.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg><span>Goals</span></a></li>
+          </ul>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Intelligence</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="analytics.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Analytics & Trends</span></a></li>
+            <li class="nav-item active"><a href="reports.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span>Reports</span></a></li>
+            <li class="nav-item"><a href="settings.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile-pill">
+          <div class="user-avatar">LX</div>
+          <div class="user-info"><div class="user-name">Alex Mercer</div><div class="user-role">Premium Member</div></div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" data-action="toggle-sidebar" aria-label="Toggle navigation menu">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="page-title-group">
+            <nav class="breadcrumb" aria-label="Breadcrumb"><a href="dashboard.html">Ledgexia</a><span>/</span><span>Reports</span></nav>
+            <h1 class="page-title">Financial Reports Generator</h1>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="search-bar-placeholder" data-action="open-search" role="button" tabindex="0" aria-label="Search financial records">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 0 0114 0z"/></svg>
+            <span>Quick Search...</span>
+            <span class="kbd-shortcut">⌘K</span>
+          </div>
+          <div class="topbar-actions">
+            <button id="theme-toggle-btn" class="icon-action-btn" data-action="toggle-theme" title="Toggle Theme" aria-label="Toggle dark and light theme">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354 -5.646z"/></svg>
+            </button>
+            <button id="notifications-toggle-btn" class="icon-action-btn" data-action="open-notifications" title="Notifications" aria-label="Open notifications overlay">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              <span class="notification-dot"></span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <div class="card mb-6">
+          <div class="card-header">
+            <h3 class="card-title">Statement & Report Generator</h3>
+            <span class="badge badge-brand">Export Studio</span>
+          </div>
+          <div class="grid-three-col mb-4">
+            <div class="form-group">
+              <label class="form-label" for="report-type-select">Report Type</label>
+              <select id="report-type-select" class="form-control form-select" data-action="report-type-select">
+                <option value="cashflow">Monthly Cashflow Summary</option>
+                <option value="tax">Tax Category Breakdown</option>
+                <option value="networth">Net Worth Snapshot</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-period-select">Time Period</label>
+              <select id="report-period-select" class="form-control form-select" data-action="report-period-select">
+                <option value="2026-Q3">2026 Q3 (Current)</option>
+                <option value="2026-Q2">2026 Q2</option>
+                <option value="2025-YTD">Full Year 2025</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-format-select">Format</label>
+              <select id="report-format-select" class="form-control form-select" data-action="export-report">
+                <option value="json">JSON Document</option>
+                <option value="csv">CSV Spreadsheet</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" data-action="generate-report">Generate Statement</button>
+        </div>
+      </main>
+    </div>
+
+  </div>
+
+  <nav class="mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+    <a href="dashboard.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Home</span></a>
+    <a href="transactions.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Ledger</span></a>
+    <a href="budgets.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg><span>Budgets</span></a>
+    <a href="analytics.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Trends</span></a>
+    <a href="settings.html" class="mobile-nav-item active"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a>
+  </nav>
+
+  <!-- Universal Search Palette Modal -->
+  <dialog id="search-modal" class="modal-dialog" closedby="any" aria-labelledby="search-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="search-modal-title" class="modal-title">Universal Financial Search</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close search modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group mb-3" style="position: relative;">
+          <input type="search" id="global-search-input" class="form-control" placeholder="Search transactions, accounts, budgets..." autocomplete="off">
+          <button id="global-search-clear-btn" class="btn btn-ghost btn-sm" data-action="clear-search" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none;">Clear</button>
+        </div>
+        <div id="global-search-results"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="text-xs text-muted">Press <kbd class="kbd-shortcut">ESC</kbd> to exit</span>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Notifications Modal Popover -->
+  <dialog id="notifications-modal" class="modal-dialog" closedby="any" aria-labelledby="notifications-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="notifications-modal-title" class="modal-title">Notification Telemetry</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close notifications modal">&times;</button>
+      </div>
+      <div class="modal-body" id="notifications-list-container">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" data-modal-close>Dismiss All</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Informational Feature Preview Modal -->
+  <dialog id="info-feature-modal" class="modal-dialog" closedby="any" aria-labelledby="info-feature-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="flex items-center gap-2">
+          <h3 id="info-feature-title" class="modal-title">Feature Preview</h3>
+          <span id="info-feature-badge" class="badge badge-brand">Phase Preview</span>
+        </div>
+        <button class="modal-close-btn" data-modal-close aria-label="Close feature preview modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="info-feature-message" class="text-sm text-secondary mb-4">This feature is part of upcoming development phases.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary btn-sm" data-modal-close>Understood</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/core/app.js"></script>
+</body>
+</html>

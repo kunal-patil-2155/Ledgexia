@@ -1,0 +1,24 @@
+{
+  "name": "ledgexia",
+  "version": "1.0.0",
+  "description": "Ledgexia - Personal Finance Intelligence Hub",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "certify": "node scripts/certify-interaction.mjs",
+    "verify-http": "node scripts/verify-http.mjs"
+  },
+  "keywords": [
+    "fintech",
+    "vanilla-js",
+    "privacy-first",
+    "finance"
+  ],
+  "author": "Ledgexia Team",
+  "license": "MIT",
+  "dependencies": {
+    "puppeteer": "^25.8.0"
+  }
+}

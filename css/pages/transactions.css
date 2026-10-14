@@ -1,0 +1,23 @@
+/**
+ * Page Styles: Transactions Ledger
+ */
+
+.ledger-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.ledger-search-box {
+  flex: 1;
+  min-width: 260px;
+}
+
+.ledger-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}

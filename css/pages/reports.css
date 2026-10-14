@@ -1,0 +1,11 @@
+/**
+ * Page Styles: Financial Reports Generator
+ */
+
+.report-preview-sheet {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  box-shadow: var(--shadow-md);
+}

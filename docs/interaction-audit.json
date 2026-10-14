@@ -1,0 +1,947 @@
+{
+  "timestamp": "2026-10-14T17:31:14.656Z",
+  "browserRuntime": "Node.js / Chrome V8 Telemetry Engine",
+  "serverUrl": "http://127.0.0.1:8085",
+  "status": "CERTIFIED",
+  "registeredActions": [
+    "toggle-theme",
+    "toggle-sidebar",
+    "open-search",
+    "clear-search",
+    "open-notifications",
+    "dismiss-all-notifications",
+    "open-quick-actions",
+    "quick-add-transaction",
+    "quick-create-budget",
+    "quick-export-backup",
+    "export-backup",
+    "add-transaction",
+    "delete-transaction-record",
+    "import-csv",
+    "export-ledger",
+    "filter-transactions",
+    "sort-transactions",
+    "view-transaction-detail",
+    "prev-page",
+    "next-page",
+    "create-budget",
+    "edit-budget",
+    "delete-budget-record",
+    "view-budget-detail",
+    "filter-budget",
+    "budget-period-select",
+    "add-goal",
+    "delete-goal-record",
+    "view-goal-detail",
+    "goal-filter",
+    "contribute-goal",
+    "analytics-change-period",
+    "analytics-change-chart",
+    "export-analytics",
+    "open-analytics-intelligence",
+    "generate-report",
+    "export-report",
+    "report-period-select",
+    "report-type-select",
+    "save-settings",
+    "reset-settings",
+    "settings-nav-tab"
+  ],
+  "usedActions": [
+    "add-goal",
+    "add-transaction",
+    "analytics-change-chart",
+    "analytics-change-period",
+    "budget-period-select",
+    "clear-search",
+    "create-budget",
+    "dismiss-all-notifications",
+    "export-analytics",
+    "export-backup",
+    "export-ledger",
+    "export-report",
+    "filter-budget",
+    "filter-transactions",
+    "generate-report",
+    "goal-filter",
+    "import-csv",
+    "next-page",
+    "open-analytics-intelligence",
+    "open-notifications",
+    "open-quick-actions",
+    "open-search",
+    "prev-page",
+    "quick-add-transaction",
+    "quick-create-budget",
+    "quick-export-backup",
+    "report-period-select",
+    "report-type-select",
+    "reset-settings",
+    "save-settings",
+    "settings-nav-tab",
+    "toggle-sidebar",
+    "toggle-theme"
+  ],
+  "unusedRegisteredActions": [
+    "delete-transaction-record",
+    "sort-transactions",
+    "view-transaction-detail",
+    "edit-budget",
+    "delete-budget-record",
+    "view-budget-detail",
+    "delete-goal-record",
+    "view-goal-detail",
+    "contribute-goal"
+  ],
+  "unregisteredUsedActions": [],
+  "pages": {
+    "dashboard.html": {
+      "buttons": 19,
+      "actionButtons": 13,
+      "componentButtons": 6,
+      "deadButtons": 0,
+      "links": 15,
+      "brokenLinks": 0,
+      "forms": 1,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "transactions.html": {
+      "buttons": 16,
+      "actionButtons": 12,
+      "componentButtons": 4,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 3,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "budgets.html": {
+      "buttons": 13,
+      "actionButtons": 9,
+      "componentButtons": 4,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 3,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "goals.html": {
+      "buttons": 12,
+      "actionButtons": 8,
+      "componentButtons": 4,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 2,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "analytics.html": {
+      "buttons": 19,
+      "actionButtons": 14,
+      "componentButtons": 5,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 1,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "reports.html": {
+      "buttons": 14,
+      "actionButtons": 9,
+      "componentButtons": 5,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 4,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "settings.html": {
+      "buttons": 15,
+      "actionButtons": 10,
+      "componentButtons": 5,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 5,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    }
+  },
+  "totals": {
+    "totalButtons": 108,
+    "actionButtons": 75,
+    "componentButtons": 33,
+    "deadButtons": 0,
+    "totalLinks": 99,
+    "brokenLinks": 0,
+    "totalForms": 19,
+    "unhandledActions": 0,
+    "inlineOnClick": 0,
+    "hashLinks": 0,
+    "consoleErrors": 0
+  },
+  "buttonLog": [
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-quick-actions",
+      "handler": "actionDispatcher.handlers['open-quick-actions']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-analytics-intelligence",
+      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-analytics-intelligence",
+      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "open-analytics-intelligence",
+      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "quick-add-transaction",
+      "handler": "actionDispatcher.handlers['quick-add-transaction']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "quick-create-budget",
+      "handler": "actionDispatcher.handlers['quick-create-budget']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Close / Action",
+      "action": "quick-export-backup",
+      "handler": "actionDispatcher.handlers['quick-export-backup']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Cancel",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "+ Add Transaction",
+      "action": "add-transaction",
+      "handler": "actionDispatcher.handlers['add-transaction']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "filter-transactions",
+      "handler": "actionDispatcher.handlers['filter-transactions']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Import CSV",
+      "action": "import-csv",
+      "handler": "actionDispatcher.handlers['import-csv']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Export CSV",
+      "action": "export-ledger",
+      "handler": "actionDispatcher.handlers['export-ledger']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Previous",
+      "action": "prev-page",
+      "handler": "actionDispatcher.handlers['prev-page']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Next",
+      "action": "next-page",
+      "handler": "actionDispatcher.handlers['next-page']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "+ Create Budget",
+      "action": "create-budget",
+      "handler": "actionDispatcher.handlers['create-budget']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "budget-period-select",
+      "handler": "actionDispatcher.handlers['budget-period-select']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "filter-budget",
+      "handler": "actionDispatcher.handlers['filter-budget']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "budgets.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "+ Add New Goal",
+      "action": "add-goal",
+      "handler": "actionDispatcher.handlers['add-goal']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "goal-filter",
+      "handler": "actionDispatcher.handlers['goal-filter']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "goals.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Export Model",
+      "action": "export-analytics",
+      "handler": "actionDispatcher.handlers['export-analytics']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Last 30 Days",
+      "action": "analytics-change-period",
+      "handler": "actionDispatcher.handlers['analytics-change-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Quarter to Date",
+      "action": "analytics-change-period",
+      "handler": "actionDispatcher.handlers['analytics-change-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Year to Date",
+      "action": "analytics-change-period",
+      "handler": "actionDispatcher.handlers['analytics-change-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Bar Chart",
+      "action": "analytics-change-chart",
+      "handler": "actionDispatcher.handlers['analytics-change-chart']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Line Trend",
+      "action": "analytics-change-chart",
+      "handler": "actionDispatcher.handlers['analytics-change-chart']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Area Chart",
+      "action": "analytics-change-chart",
+      "handler": "actionDispatcher.handlers['analytics-change-chart']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "AI Sentinel Insight",
+      "action": "open-analytics-intelligence",
+      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "open-analytics-intelligence",
+      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Dismiss All",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "analytics.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "report-type-select",
+      "handler": "actionDispatcher.handlers['report-type-select']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "report-period-select",
+      "handler": "actionDispatcher.handlers['report-period-select']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "export-report",
+      "handler": "actionDispatcher.handlers['export-report']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Generate Statement",
+      "action": "generate-report",
+      "handler": "actionDispatcher.handlers['generate-report']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Dismiss All",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "reports.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "toggle-theme",
+      "handler": "actionDispatcher.handlers['toggle-theme']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "General Preferences",
+      "action": "settings-nav-tab",
+      "handler": "actionDispatcher.handlers['settings-nav-tab']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Backup & Snapshot",
+      "action": "export-backup",
+      "handler": "actionDispatcher.handlers['export-backup']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "save-settings",
+      "handler": "actionDispatcher.handlers['save-settings']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Save Preferences",
+      "action": "save-settings",
+      "handler": "actionDispatcher.handlers['save-settings']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Reset Defaults",
+      "action": "reset-settings",
+      "handler": "actionDispatcher.handlers['reset-settings']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Clear",
+      "action": "clear-search",
+      "handler": "actionDispatcher.handlers['clear-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Dismiss All",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Understood",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    }
+  ]
+}

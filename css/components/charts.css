@@ -1,0 +1,74 @@
+/**
+ * Ledgexia Component: SVG / Canvas Chart Containers
+ */
+
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.chart-canvas-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.legend-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+}
+
+/* SVG Chart Bar Placeholder Utilities */
+.svg-chart-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.svg-bar {
+  transition: height 0.3s ease-out, y 0.3s ease-out, fill 0.2s ease;
+  fill: var(--color-brand-500);
+  rx: 4;
+}
+
+.svg-bar:hover {
+  fill: var(--color-primary);
+  opacity: 0.9;
+}
+
+polyline, polygon, circle {
+  transition: all 0.3s ease-out;
+}
+
+circle:hover {
+  r: 7;
+  stroke: var(--surface-default);
+  stroke-width: 2px;
+  cursor: pointer;
+}
+
+.svg-grid-line {
+  stroke: var(--border-subtle);
+  stroke-dasharray: 4 4;
+}
