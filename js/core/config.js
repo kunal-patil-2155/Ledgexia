@@ -21,12 +21,15 @@ export const CONFIG = {
   },
   INDEXED_DB: {
     NAME: 'LedgexiaDB',
-    VERSION: 1,
+    VERSION: 2,
     STORES: {
       TRANSACTIONS: 'transactions',
       ACCOUNTS: 'accounts',
       BUDGETS: 'budgets',
-      GOALS: 'goals'
+      GOALS: 'goals',
+      RECURRING: 'recurring',
+      AUDIT_EVENTS: 'audit_events',
+      META: 'meta'
     }
   }
 };

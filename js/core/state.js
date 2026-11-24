@@ -105,15 +105,17 @@ class Store {
       settings: { ...this.state.settings, ...(partialState.settings || {}) }
     };
 
+    let persistSuccess = true;
     if (persist) {
-      this.persist();
+      persistSuccess = this.persist();
     }
 
     this.notify();
+    return persistSuccess;
   }
 
   persist() {
-    storage.setData(CONFIG.STORAGE_KEYS.APP_STATE, {
+    return storage.setData(CONFIG.STORAGE_KEYS.APP_STATE, {
       user: this.state.user,
       accounts: this.state.accounts,
       transactions: this.state.transactions,
@@ -123,6 +125,10 @@ class Store {
       notifications: this.state.notifications,
       settings: this.state.settings
     });
+  }
+
+  getPersistenceHealth() {
+    return storage.getPersistenceHealth();
   }
 
   /**
@@ -214,12 +220,20 @@ class Store {
       return acc;
     });
 
-    this.setState({ transactions, accounts });
-    this.addNotification({
-      title: 'Transaction Added',
-      message: `Recorded ${newTx.type}: ${newTx.description} ($${newTx.amount.toFixed(2)})`,
-      type: 'info'
-    });
+    const saved = this.setState({ transactions, accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Your latest change (${newTx.description}) could NOT be saved to the database. It exists in temporary memory only and is awaiting recovery.`,
+        type: 'error'
+      });
+    } else {
+      this.addNotification({
+        title: 'Transaction Added',
+        message: `Recorded ${newTx.type}: ${newTx.description} ($${newTx.amount.toFixed(2)})`,
+        type: 'info'
+      });
+    }
 
     return newTx;
   }
@@ -278,12 +292,20 @@ class Store {
     });
 
     const transactions = this.state.transactions.map(tx => tx.id === id ? mergedTx : tx);
-    this.setState({ transactions, accounts });
-    this.addNotification({
-      title: 'Transaction Updated',
-      message: `Updated record details for ${mergedTx.description || id}.`,
-      type: 'info'
-    });
+    const saved = this.setState({ transactions, accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Your update for ${mergedTx.description || id} could NOT be saved to the database. It is awaiting recovery.`,
+        type: 'error'
+      });
+    } else {
+      this.addNotification({
+        title: 'Transaction Updated',
+        message: `Updated record details for ${mergedTx.description || id}.`,
+        type: 'info'
+      });
+    }
   }
 
   deleteTransaction(id) {
@@ -314,8 +336,14 @@ class Store {
       });
     }
 
-    this.setState({ transactions, accounts });
-    if (target) {
+    const saved = this.setState({ transactions, accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Removal of transaction could NOT be saved to the database. It is awaiting recovery.`,
+        type: 'error'
+      });
+    } else if (target) {
       this.addNotification({
         title: 'Transaction Removed',
         message: `Removed ${target.description} from ledger and adjusted account balance.`,
@@ -336,12 +364,20 @@ class Store {
       isPrimary: Boolean(acc.isPrimary)
     };
     const accounts = [...this.state.accounts, newAcc];
-    this.setState({ accounts });
-    this.addNotification({
-      title: 'Account Connected',
-      message: `Connected ${newAcc.name} (${newAcc.type}) with balance of $${newAcc.balance.toFixed(2)}.`,
-      type: 'success'
-    });
+    const saved = this.setState({ accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Account connection for ${newAcc.name} could NOT be saved to the database.`,
+        type: 'error'
+      });
+    } else {
+      this.addNotification({
+        title: 'Account Connected',
+        message: `Connected ${newAcc.name} (${newAcc.type}) with balance of $${newAcc.balance.toFixed(2)}.`,
+        type: 'success'
+      });
+    }
     return newAcc;
   }
 
@@ -356,19 +392,33 @@ class Store {
       }
       return acc;
     });
-    this.setState({ accounts });
-    this.addNotification({
-      title: 'Account Updated',
-      message: `Updated account details for ${updatedAcc.name || id}.`,
-      type: 'info'
-    });
+    const saved = this.setState({ accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Account update for ${updatedAcc.name || id} could NOT be saved to the database.`,
+        type: 'error'
+      });
+    } else {
+      this.addNotification({
+        title: 'Account Updated',
+        message: `Updated account details for ${updatedAcc.name || id}.`,
+        type: 'info'
+      });
+    }
   }
 
   deleteAccount(id) {
     const target = this.state.accounts.find(a => a.id === id);
     const accounts = this.state.accounts.filter(a => a.id !== id);
-    this.setState({ accounts });
-    if (target) {
+    const saved = this.setState({ accounts });
+    if (saved === false) {
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `Account deletion for ${target ? target.name : id} could NOT be saved to the database.`,
+        type: 'error'
+      });
+    } else if (target) {
       this.addNotification({
         title: 'Account Disconnected',
         message: `Removed ${target.name} from portfolio.`,

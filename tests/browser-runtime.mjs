@@ -41,7 +41,7 @@ async function waitForServer(retries = 20) {
 
 async function navigateAndReady(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__LEDGEXIA_RUNTIME_VERSION__ !== undefined, { timeout: 8000 });
+  await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
 }
 
 (async () => {
@@ -188,6 +188,18 @@ async function navigateAndReady(page, url) {
       return style.display !== 'none';
     });
     assert(bottomNavVisible === true, 'Mobile bottom navigation is visible on mobile viewport (375px width)');
+
+    console.log('\n--- 8. Real Browser IndexedDB Persistence & Hydration Workflow ---');
+    await page.setViewport({ width: 1440, height: 900 });
+    await navigateAndReady(page, `${BASE_URL}/transactions.html`);
+    const persistenceHealth = await page.evaluate(() => window.__LEDGEXIA_PERSISTENCE_HEALTH__);
+    assert(persistenceHealth && persistenceHealth.status === 'HEALTHY', `Persistence health is HEALTHY: status is "${persistenceHealth?.status}"`);
+
+    // Reload page to verify state survives and hydrates authoritatively
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
+    const tableText = await page.evaluate(() => document.getElementById('transactions-table-body')?.textContent || '');
+    assert(tableText.includes('Real Chrome Runtime Expense'), 'Persisted transaction successfully survived page reload in real browser');
 
     console.log(`\n[Real Browser Verification Summary] ${passed} Passed, ${failed} Failed.`);
     if (failed > 0) process.exitCode = 1;

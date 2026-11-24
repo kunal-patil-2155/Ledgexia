@@ -20,6 +20,8 @@ import { BackupManager } from '../data/backup.js';
 import { Exporter } from '../data/exporter.js';
 import { Importer } from '../data/importer.js';
 import { loadDemoData } from '../data/demo-data.js';
+import { idbEngine } from '../data/indexeddb.js';
+import { migrationEngine } from '../data/migration.js';
 
 // Feature Controllers
 import { TransactionsFeature } from '../features/transactions.js';
@@ -84,21 +86,51 @@ class Application {
 
     // 5. Storage Stage
     await this.runAsyncStage('Storage', async () => {
-      const isInitialized = storage.getData('workspace_initialized');
-      const persistedState = storage.getData(CONFIG.STORAGE_KEYS.APP_STATE);
       const savedPreferences = PreferencesManager.getPreferences();
-      if (isInitialized || persistedState) {
-        if (persistedState) {
-          const merged = {
-            ...persistedState,
-            settings: { ...(persistedState.settings || {}), ...savedPreferences }
-          };
-          store.setState(merged, false);
+      const isInitialized = storage.getData('workspace_initialized');
+
+      // Check and execute zero-loss migration if needed
+      if (await migrationEngine.isMigrationNeeded()) {
+        console.log('[Ledgexia] Initiating zero-loss migration to IndexedDB...');
+        const migResult = await migrationEngine.performMigration();
+        if (migResult.success) {
+          console.log('[Ledgexia] Migration to IndexedDB completed successfully.');
+        } else {
+          console.warn('[Ledgexia] Migration deferred, continuing in fallback mode:', migResult.error);
         }
+      }
+
+      // Authoritatively hydrate from IndexedDB
+      const idbData = await migrationEngine.hydrateState();
+      if (idbData && (idbData.accounts.length > 0 || idbData.transactions.length > 0)) {
+        console.log(`[Ledgexia] Hydrated ${idbData.transactions.length} transactions from authoritative IndexedDB.`);
+        const merged = {
+          ...idbData,
+          settings: { ...store.getState().settings, ...savedPreferences }
+        };
+        store.setState(merged, false);
       } else {
-        const demoData = await loadDemoData();
-        store.setState({ ...demoData, settings: { ...(demoData.settings || {}), ...savedPreferences } }, true);
-        storage.setData('workspace_initialized', true);
+        // Fallback: Check localStorage
+        const persistedState = storage.getData(CONFIG.STORAGE_KEYS.APP_STATE);
+        if (isInitialized || persistedState) {
+          if (persistedState) {
+            const merged = {
+              ...persistedState,
+              settings: { ...(persistedState.settings || {}), ...savedPreferences }
+            };
+            store.setState(merged, false);
+          }
+        } else {
+          // First run: load initial seed demo data and initialize IndexedDB
+          const demoData = await loadDemoData();
+          const initialPayload = { ...demoData, settings: { ...(demoData.settings || {}), ...savedPreferences } };
+          store.setState(initialPayload, true);
+          storage.setData('workspace_initialized', true);
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.__LEDGEXIA_PERSISTENCE_HEALTH__ = idbEngine.getHealth();
       }
     });
 
@@ -139,6 +171,9 @@ class Application {
     });
 
     this.initialized = true;
+    if (typeof window !== 'undefined') {
+      window.__LEDGEXIA_APP_READY__ = true;
+    }
     console.log(`[Ledgexia] Application initialized successfully.`);
     eventBus.emit('app:ready', { version: CONFIG.VERSION });
   }
