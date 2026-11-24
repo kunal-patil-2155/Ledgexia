@@ -62,7 +62,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background-color: var(--surface-elevated);
+  background-color: var(--bg-surface-elevated);
 }
 
 .metric-card {
@@ -76,6 +76,18 @@ tbody tr:hover {
   font-weight: var(--font-weight-bold);
   color: var(--text-primary);
   letter-spacing: -0.02em;
+  font-feature-settings: 'tnum';
+  font-variant-numeric: tabular-nums;
+}
+
+.card-emerald-glow {
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.15), var(--shadow-sm);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.card-indigo-glow {
+  box-shadow: 0 0 24px rgba(99, 102, 241, 0.15), var(--shadow-sm);
+  border-color: rgba(99, 102, 241, 0.3);
 }
 
 .metric-change {

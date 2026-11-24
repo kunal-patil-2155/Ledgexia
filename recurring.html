@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ledgexia Recurring - Subscription & Fixed Obligation Tracking">
+  <meta name="theme-color" content="#060913">
+  <title>Recurring Obligations | Ledgexia Intelligence Hub</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Core & Layout Styles -->
+  <link rel="stylesheet" href="css/core/variables.css">
+  <link rel="stylesheet" href="css/core/reset.css">
+  <link rel="stylesheet" href="css/core/utilities.css">
+  <link rel="stylesheet" href="css/layout/app-shell.css">
+  <link rel="stylesheet" href="css/layout/sidebar.css">
+  <link rel="stylesheet" href="css/layout/topbar.css">
+
+  <!-- Component Styles -->
+  <link rel="stylesheet" href="css/components/buttons.css">
+  <link rel="stylesheet" href="css/components/cards.css">
+  <link rel="stylesheet" href="css/components/badges.css">
+  <link rel="stylesheet" href="css/components/forms.css">
+  <link rel="stylesheet" href="css/components/tables.css">
+  <link rel="stylesheet" href="css/components/modal.css">
+  <link rel="stylesheet" href="css/components/toast.css">
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- Sidebar Navigation Drawer -->
+    <aside class="app-sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="dashboard.html" class="brand-logo">
+          <div class="brand-icon">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </div>
+          <div class="brand-text">Ledgexia<span>.</span></div>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Core Finance</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="dashboard.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Overview</span></a></li>
+            <li class="nav-item"><a href="accounts.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg><span>Accounts</span></a></li>
+            <li class="nav-item"><a href="transactions.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Transactions</span></a></li>
+            <li class="nav-item"><a href="budgets.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg><span>Budgets</span></a></li>
+            <li class="nav-item"><a href="goals.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg><span>Goals</span></a></li>
+            <li class="nav-item active"><a href="recurring.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>Recurring</span></a></li>
+          </ul>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Intelligence & Insights</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="analytics.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Analytics</span></a></li>
+            <li class="nav-item"><a href="reports.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span>Reports</span></a></li>
+            <li class="nav-item"><a href="intelligence.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Intelligence</span></a></li>
+            <li class="nav-item"><a href="settings.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile-pill">
+          <div class="user-avatar">LX</div>
+          <div class="user-info">
+            <div class="user-name">Alex Mercer</div>
+            <div class="user-role">Premium Member</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- App Main Wrapper -->
+    <div class="app-main">
+
+      <!-- Top Header Navigation Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" data-action="toggle-sidebar" aria-label="Toggle navigation menu">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="page-title-group">
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+              <a href="dashboard.html">Ledgexia</a>
+              <span>/</span>
+              <span>Recurring</span>
+            </nav>
+            <h1 class="page-title">Subscriptions & Fixed Outflows</h1>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-bar-placeholder" data-action="open-search" role="button" tabindex="0" aria-label="Search subscriptions">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <span>Search subscriptions, bills...</span>
+            <span class="search-kbd">Ctrl K</span>
+          </div>
+
+          <button class="topbar-icon-btn" data-action="open-notifications" aria-label="View notifications">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span class="notification-badge" id="topbar-notification-badge" style="display: none;"></span>
+          </button>
+
+          <button class="btn btn-primary btn-sm flex items-center gap-2" data-action="open-add-recurring-modal">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span>Add Subscription</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Viewport Content -->
+      <main class="viewport-content" id="recurring-page-container">
+
+        <!-- Summary Metrics -->
+        <section class="grid grid-cols-4 gap-4 mb-6">
+          <div class="card card-emerald-glow">
+            <div class="metric-header">
+              <span class="metric-label">Monthly Committed</span>
+              <span class="metric-icon-wrap bg-emerald-dim">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-emerald-500)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </span>
+            </div>
+            <div class="metric-value text-danger" id="recurring-monthly-total">$0.00</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Normalized monthly fixed cost</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Annual Projected</span>
+              <span class="metric-icon-wrap bg-indigo-dim">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-indigo-400)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </span>
+            </div>
+            <div class="metric-value" id="recurring-annual-total">$0.00</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Annualized subscription load</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Next 7 Days Due</span>
+              <span class="metric-icon-wrap bg-amber-dim">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-amber-500)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </span>
+            </div>
+            <div class="metric-value text-warning" id="recurring-upcoming-due">$0.00</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Imminent billing obligations</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Active Items</span>
+              <span class="metric-icon-wrap bg-cyan-dim">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-cyan-500)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </span>
+            </div>
+            <div class="metric-value" id="recurring-count">0</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Tracked recurring services</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Subscriptions Table Card -->
+        <section class="card">
+          <div class="card-header flex justify-between items-center">
+            <div>
+              <h2 class="card-title">Recurring Obligations Directory</h2>
+              <p class="card-subtitle">Predictable monthly debits, utility schedules, and memberships</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm active" data-action="filter-recurring" data-filter="all">All</button>
+              <button class="btn btn-secondary btn-sm" data-action="filter-recurring" data-filter="subscription">Subscriptions</button>
+              <button class="btn btn-secondary btn-sm" data-action="filter-recurring" data-filter="bill">Utilities & Bills</button>
+              <button class="btn btn-secondary btn-sm" data-action="filter-recurring" data-filter="income">Income Streams</button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="data-table" id="recurring-table">
+              <thead>
+                <tr>
+                  <th>Subscription / Obligation</th>
+                  <th>Category</th>
+                  <th>Cadence</th>
+                  <th>Amount</th>
+                  <th>Next Due</th>
+                  <th>Account</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="recurring-list-tbody">
+                <!-- Dynamically populated by recurring.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Recurring Modal -->
+  <dialog id="recurring-modal" class="modal-dialog" closedby="any" aria-labelledby="recurring-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="recurring-modal-title" class="modal-title">Add Subscription</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close modal">&times;</button>
+      </div>
+      <form id="recurring-form" method="dialog">
+        <input type="hidden" id="recurring-id" name="id">
+        <div class="modal-body flex-col gap-4">
+          <div class="form-group">
+            <label for="recurring-name" class="form-label">Name / Merchant</label>
+            <input type="text" id="recurring-name" name="name" class="form-control" placeholder="e.g. Netflix, Spotify, Gym, Rent" required>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="form-group">
+              <label for="recurring-amount" class="form-label">Amount ($)</label>
+              <input type="number" id="recurring-amount" name="amount" step="0.01" class="form-control" placeholder="19.99" required>
+            </div>
+            <div class="form-group">
+              <label for="recurring-type" class="form-label">Classification</label>
+              <select id="recurring-type" name="type" class="form-control" required>
+                <option value="subscription">Subscription</option>
+                <option value="bill">Utility / Bill</option>
+                <option value="income">Recurring Income</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="form-group">
+              <label for="recurring-frequency" class="form-label">Frequency</label>
+              <select id="recurring-frequency" name="frequency" class="form-control" required>
+                <option value="monthly">Monthly</option>
+                <option value="yearly">Yearly</option>
+                <option value="weekly">Weekly</option>
+                <option value="biweekly">Bi-weekly</option>
+                <option value="quarterly">Quarterly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="recurring-next-date" class="form-label">Next Due Date</label>
+              <input type="date" id="recurring-next-date" name="nextDate" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="form-group">
+              <label for="recurring-category" class="form-label">Category</label>
+              <select id="recurring-category" name="category" class="form-control">
+                <option value="Entertainment">Entertainment</option>
+                <option value="Utilities">Utilities</option>
+                <option value="Housing">Housing</option>
+                <option value="Software">Software & Cloud</option>
+                <option value="Health & Fitness">Health & Fitness</option>
+                <option value="Salary">Salary / Income</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="recurring-account" class="form-label">Charged To</label>
+              <select id="recurring-account" name="accountId" class="form-control">
+                <!-- Dynamically populated -->
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-recurring-btn">Save Obligation</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Notifications Modal -->
+  <dialog id="notifications-modal" class="modal-dialog" closedby="any" aria-labelledby="notifications-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="notifications-modal-title" class="modal-title">Notifications</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close notifications modal">&times;</button>
+      </div>
+      <div class="modal-body" id="notifications-list-container"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" data-action="dismiss-all-notifications">Dismiss All</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="dashboard.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Home</span></a>
+    <a href="accounts.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg><span>Accounts</span></a>
+    <a href="transactions.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Ledger</span></a>
+    <a href="intelligence.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Intel</span></a>
+    <a href="settings.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a>
+  </nav>
+
+  <script type="module" src="js/core/app.js"></script>
+</body>
+</html>

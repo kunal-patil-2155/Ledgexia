@@ -21,17 +21,22 @@ Ledgexia is designed as a local-first financial command center. Unlike tradition
 
 ---
 
-## Current Status (Foundation Phase)
+## Current Status (Intelligence 2.0 — Production Ready)
 
 | Module / Feature | Status | Description |
 | :--- | :---: | :--- |
-| **Application Shell & Design System** | ✅ **Complete** | Responsive multi-page layout, topbar, sidebar, light/dark theme toggle, toast alerts, modals |
-| **Central Reactive State Store** | ✅ **Complete** | Pub/Sub state management (`js/core/state.js`) |
-| **Unified Storage Abstraction** | ✅ **Complete** | Key-value caching over localStorage with IndexedDB backing (`js/data/storage.js`) |
+| **Application Shell & Design System** | ✅ **Complete** | Responsive 10-page layout, topbar, sidebar, light/dark theme toggle, toast alerts, modals |
+| **Central Reactive State Store** | ✅ **Complete** | Pub/Sub state management with double-entry balance synchronization (`js/core/state.js`) |
+| **Unified Storage Abstraction** | ✅ **Complete** | Key-value caching over localStorage with IndexedDB shadow backing (`js/data/storage.js`) |
 | **PWA & Offline Capability** | ✅ **Complete** | Web App Manifest (`manifest.json`) and cache-first Service Worker (`service-worker.js`) |
-| **Transaction Ledger CRUD** | ⏳ *Phase 2* | Transaction recording, categorization, and CSV/OFX import |
-| **Budgets & Rollover Rules** | ⏳ *Phase 2* | Category allocation engines and velocity alerts |
-| **Intelligence Hub Algorithms** | ⏳ *Phase 3* | Financial DNA profiling, cashflow projections, anomaly detection |
+| **Accounts & Portfolio Management** | ✅ **Complete** | Asset & liability tracking, account CRUD, live balance reconciliation (`accounts.html`) |
+| **Transaction Ledger CRUD** | ✅ **Complete** | Transaction recording, categorization, filtering, search, and CSV import/export |
+| **Budgets & Rollover Rules** | ✅ **Complete** | Category allocation progress, limit warnings, and rollover telemetry (`budgets.html`) |
+| **Savings Goals & Vaults** | ✅ **Complete** | Target wealth vaults and automatic account debit contributions (`goals.html`) |
+| **Recurring Commitments & Subscriptions** | ✅ **Complete** | Schedule manager, upcoming 7/30-day bill forecasts, pause/resume (`recurring.html`) |
+| **Native SVG Multi-Chart Engine** | ✅ **Complete** | Zero-dependency Area, Line, Bar, and Donut SVG rendering (`js/components/chart.js`) |
+| **Intelligence Hub Algorithms** | ✅ **Complete** | Health score (0–100), anomaly detector, financial DNA, What-If scenario sandbox |
+| **Security Hardening** | ✅ **Complete** | Path-traversal containment in `server.mjs`, CSV injection & XSS sanitization |
 
 ---
 
@@ -51,25 +56,38 @@ Ledgexia is designed as a local-first financial command center. Unlike tradition
 ledgexia/
 ├── index.html                  # Entry point / redirect
 ├── dashboard.html              # Main Financial Dashboard
-├── transactions.html           # Ledger Page
+├── accounts.html               # Account Portfolio & Asset/Liability Management
+├── transactions.html           # Ledger Page & Filter Engine
 ├── budgets.html                # Category Budget Allocation
 ├── goals.html                  # Savings & Wealth Vaults
-├── analytics.html              # Telemetry & Trends
-├── reports.html                # Financial Reports
+├── recurring.html              # Subscriptions & Recurring Commitments
+├── analytics.html              # Visual Telemetry & Cashflow Breakdown
+├── reports.html                # Financial Reports & Ledger Export
+├── intelligence.html           # Financial DNA, Scenarios, Momentum & Anomaly Center
 ├── settings.html               # App Preferences & Privacy
 ├── css/                        # Core, Layout, Components, & Page stylesheets
 ├── js/
 │   ├── core/                   # Bootstrap, State, EventBus, Router, Config
 │   ├── data/                   # Storage abstraction, IndexedDB, Importer, Exporter
-│   ├── components/             # Modal, Toast, Dropdown, DataTable, Charts
+│   ├── components/             # Native SVG Multi-Chart, Modal, Toast
 │   ├── utils/                  # Currency, Dates, Formatting, Calculations
-│   ├── settings/               # Theme, Preferences, Notifications
-│   ├── features/               # Transactions, Budgets, Goals feature stubs
-│   └── intelligence/           # Health score, Anomaly detection, DNA stubs
-├── docs/                       # Architecture, Features, & Development guides
+│   ├── features/               # Accounts, Transactions, Budgets, Goals, Recurring, etc.
+│   └── intelligence/           # Health score, Anomaly detection, DNA, Scenarios, Forecasts
+├── docs/                       # FINAL_AUDIT, IMPLEMENTATION_REPORT, TEST_RESULTS, ARCHITECTURE, DESIGN_SYSTEM
 ├── manifest.json               # Web App Manifest
 └── service-worker.js           # PWA Offline Caching
 ```
+
+---
+
+## Documentation & Verification
+
+For comprehensive engineering specifications and audit reports, refer to:
+- [FINAL_AUDIT.md](FINAL_AUDIT.md) — Production audit report and zero-dead-button certification.
+- [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) — 12-phase technical overhaul details.
+- [TEST_RESULTS.md](TEST_RESULTS.md) — Complete logs of all 100 automated test assertions.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Decoupled 4-layer architecture and data flow diagrams.
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — CSS token hierarchy, typography, and component specifications.
 
 ---
 

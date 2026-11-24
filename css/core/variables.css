@@ -1,36 +1,77 @@
 /**
- * Ledgexia Design Token Architecture
- * Defines CSS custom properties for Light and Dark themes, typography scales,
- * elevation, animations, and responsive breakpoints.
+ * Ledgexia Intelligence 2.0 Design Token Architecture
+ * Premium Fintech Design System: Dark-first deep navy canvas, emerald accents,
+ * refined surface hierarchy, tabular typography, and accessible elevation.
  */
 
 :root {
-  /* Brand Core Colors */
-  --color-brand-50: #eep2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  /* Brand Core Emerald & Indigo Palette */
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+
+  --color-indigo-50: #eef2ff;
+  --color-indigo-100: #e0e7ff;
+  --color-indigo-200: #c7d2fe;
+  --color-indigo-300: #a5b4fc;
+  --color-indigo-400: #818cf8;
+  --color-indigo-500: #6366f1;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-700: #4338ca;
+
+  /* Backward Compatibility Aliases */
+  --color-brand-50: var(--color-indigo-50);
+  --color-brand-100: var(--color-indigo-100);
+  --color-brand-400: var(--color-indigo-400);
+  --color-brand-500: var(--color-indigo-500);
+  --color-brand-600: var(--color-indigo-600);
+  --color-brand-700: var(--color-indigo-700);
+
+  /* Primary Fintech Accents */
+  --color-primary: var(--color-emerald-500);
+  --color-primary-hover: var(--color-emerald-400);
+  --color-accent: var(--color-indigo-500);
+  --color-accent-hover: var(--color-indigo-400);
 
   /* Status Colors */
   --color-success-bg: rgba(16, 185, 129, 0.12);
   --color-success-text: #10b981;
-  --color-success-border: rgba(16, 185, 129, 0.25);
+  --color-success-border: rgba(16, 185, 129, 0.28);
+  --color-success: #10b981;
   
   --color-warning-bg: rgba(245, 158, 11, 0.12);
   --color-warning-text: #f59e0b;
-  --color-warning-border: rgba(245, 158, 11, 0.25);
+  --color-warning-border: rgba(245, 158, 11, 0.28);
+  --color-warning: #f59e0b;
 
   --color-danger-bg: rgba(244, 63, 94, 0.12);
   --color-danger-text: #f43f5e;
-  --color-danger-border: rgba(244, 63, 94, 0.25);
+  --color-danger-border: rgba(244, 63, 94, 0.28);
+  --color-danger: #f43f5e;
 
   --color-info-bg: rgba(14, 165, 233, 0.12);
   --color-info-text: #0ea5e9;
-  --color-info-border: rgba(14, 165, 233, 0.25);
+  --color-info-border: rgba(14, 165, 233, 0.28);
+  --color-info: #0ea5e9;
 
-  /* Spacing System (4px steps) */
+  --color-purple-bg: rgba(168, 85, 247, 0.12);
+  --color-purple-text: #a855f7;
+  --color-purple-border: rgba(168, 85, 247, 0.28);
+
+  /* Financial Domain Specific Semantics */
+  --color-asset: #10b981;
+  --color-liability: #f43f5e;
+  --color-income: #10b981;
+  --color-expense: #f59e0b;
+  --color-net-worth: #6366f1;
+  --color-savings: #0ea5e9;
+
+  /* Spacing Scale (4px steps) */
   --space-1: 0.25rem;  /* 4px */
   --space-2: 0.5rem;   /* 8px */
   --space-3: 0.75rem;  /* 12px */
@@ -50,9 +91,9 @@
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Typography Specs */
-  --font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  /* Typography Specs - High Legibility Financial Stack */
+  --font-family-base: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   --font-size-xs: 0.75rem;     /* 12px */
   --font-size-sm: 0.875rem;    /* 14px */
@@ -68,78 +109,91 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  --line-height-tight: 1.25;
+  --line-height-tight: 1.2;
   --line-height-normal: 1.5;
-  --line-height-relaxed: 1.75;
+  --line-height-relaxed: 1.7;
 
   /* Layout Constants */
   --sidebar-width: 260px;
   --sidebar-collapsed-width: 72px;
   --topbar-height: 68px;
-  --container-max-width: 1400px;
+  --container-max-width: 1440px;
 
-  /* Transition Durations */
+  /* Focus & Motion */
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--color-emerald-500);
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ==========================================================================
-   DARK THEME (Default Financial Theme)
+   DARK THEME (Default Financial Intelligence 2.0 Theme)
    ========================================================================== */
 :root, [data-theme="dark"] {
-  --bg-app: #090d16;
-  --bg-surface: #0f172a;
-  --bg-surface-elevated: #1e293b;
-  --bg-surface-hover: #334155;
-  --bg-surface-active: #475569;
+  --bg-app: #060913;
+  --bg-surface: #0c1322;
+  --bg-surface-elevated: #131d33;
+  --bg-surface-hover: #1c2b48;
+  --bg-surface-active: #24355a;
   
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --text-inverse: #0f172a;
+  --text-inverse: #060913;
 
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-default: rgba(255, 255, 255, 0.14);
   --border-strong: rgba(255, 255, 255, 0.24);
-  --border-focus: var(--color-brand-500);
+  --border-focus: var(--color-emerald-500);
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 25px rgba(99, 102, 241, 0.25);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6), 0 2px 6px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.7), 0 6px 12px -2px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 30px rgba(16, 185, 129, 0.18);
+  --shadow-glow-indigo: 0 0 30px rgba(99, 102, 241, 0.20);
 
-  --glass-bg: rgba(15, 23, 42, 0.75);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-blur: blur(12px);
+  --glass-bg: rgba(12, 19, 34, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-blur: blur(16px);
 }
 
 /* ==========================================================================
-   LIGHT THEME
+   LIGHT THEME (High Contrast Clean Ledger)
    ========================================================================== */
 [data-theme="light"] {
-  --bg-app: #f8fafc;
+  --bg-app: #f4f6fa;
   --bg-surface: #ffffff;
-  --bg-surface-elevated: #f1f5f9;
+  --bg-surface-elevated: #eef2f9;
   --bg-surface-hover: #e2e8f0;
   --bg-surface-active: #cbd5e1;
 
-  --text-primary: #0f172a;
+  --text-primary: #090e17;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  --text-muted: #64748b;
   --text-inverse: #ffffff;
 
   --border-subtle: rgba(0, 0, 0, 0.06);
   --border-default: rgba(0, 0, 0, 0.12);
   --border-strong: rgba(0, 0, 0, 0.22);
-  --border-focus: var(--color-brand-600);
+  --border-focus: var(--color-emerald-600);
 
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 25px rgba(99, 102, 241, 0.15);
+  --shadow-md: 0 4px 12px -2px rgba(9, 14, 23, 0.06), 0 2px 6px -1px rgba(9, 14, 23, 0.04);
+  --shadow-lg: 0 12px 24px -4px rgba(9, 14, 23, 0.08), 0 6px 12px -2px rgba(9, 14, 23, 0.04);
+  --shadow-glow: 0 0 30px rgba(16, 185, 129, 0.12);
+  --shadow-glow-indigo: 0 0 30px rgba(99, 102, 241, 0.12);
 
-  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-bg: rgba(255, 255, 255, 0.90);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --glass-blur: blur(12px);
+  --glass-blur: blur(16px);
+}
+
+/* Accessibility: Reduced Motion Override */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

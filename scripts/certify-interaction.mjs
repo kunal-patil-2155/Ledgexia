@@ -13,6 +13,7 @@ const REGISTERED_ACTIONS = [
   'quick-create-budget',
   'quick-export-backup',
   'export-backup',
+  'import-backup',
   'add-transaction',
   'delete-transaction-record',
   'import-csv',
@@ -43,16 +44,35 @@ const REGISTERED_ACTIONS = [
   'report-type-select',
   'save-settings',
   'reset-settings',
-  'settings-nav-tab'
+  'settings-nav-tab',
+  'open-add-account-modal',
+  'edit-account',
+  'delete-account',
+  'filter-accounts',
+  'open-add-recurring-modal',
+  'edit-recurring',
+  'delete-recurring',
+  'toggle-recurring',
+  'filter-recurring',
+  'refresh-intelligence',
+  'open-simulator-modal',
+  'reset-simulation',
+  'toggle-forecast-horizon',
+  'view-projections',
+  'filter-chart-period',
+  'toggle-chart-mode'
 ];
 
 const PAGES = [
   'dashboard.html',
+  'accounts.html',
   'transactions.html',
   'budgets.html',
   'goals.html',
+  'recurring.html',
   'analytics.html',
   'reports.html',
+  'intelligence.html',
   'settings.html'
 ];
 

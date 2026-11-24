@@ -10,11 +10,14 @@ export class Router {
     this.routes = {
       'index.html': 'dashboard',
       'dashboard.html': 'dashboard',
+      'accounts.html': 'accounts',
       'transactions.html': 'transactions',
       'budgets.html': 'budgets',
       'goals.html': 'goals',
+      'recurring.html': 'recurring',
       'analytics.html': 'analytics',
       'reports.html': 'reports',
+      'intelligence.html': 'intelligence',
       'settings.html': 'settings'
     };
   }

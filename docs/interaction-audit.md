@@ -1,7 +1,7 @@
 # Ledgexia UI Interaction Certification Report
 
 - **Status**: `CERTIFIED`
-- **Audit Timestamp**: 2026-11-04T13:39:04.955Z
+- **Audit Timestamp**: 2026-11-24T12:33:35.447Z
 - **Runtime Environment**: Node.js / Chrome V8 Telemetry Engine
 - **Local HTTP Endpoint**: http://127.0.0.1:8085
 
@@ -11,20 +11,23 @@
 
 | Page | Buttons | Action Buttons | Component Buttons | Dead Buttons | Links | Broken Links | Forms | Unhandled Actions |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`dashboard.html`** | 19 | 13 | 6 | 0 | 15 | 0 | 1 | 0 |
-| **`transactions.html`** | 16 | 12 | 4 | 0 | 14 | 0 | 3 | 0 |
-| **`budgets.html`** | 13 | 9 | 4 | 0 | 14 | 0 | 3 | 0 |
-| **`goals.html`** | 12 | 8 | 4 | 0 | 14 | 0 | 2 | 0 |
-| **`analytics.html`** | 19 | 14 | 5 | 0 | 14 | 0 | 1 | 0 |
-| **`reports.html`** | 14 | 9 | 5 | 0 | 14 | 0 | 4 | 0 |
-| **`settings.html`** | 15 | 10 | 5 | 0 | 14 | 0 | 5 | 0 |
+| **`dashboard.html`** | 23 | 17 | 6 | 0 | 19 | 0 | 1 | 0 |
+| **`accounts.html`** | 12 | 8 | 4 | 0 | 17 | 0 | 5 | 0 |
+| **`transactions.html`** | 16 | 12 | 4 | 0 | 17 | 0 | 3 | 0 |
+| **`budgets.html`** | 13 | 9 | 4 | 0 | 17 | 0 | 3 | 0 |
+| **`goals.html`** | 12 | 8 | 4 | 0 | 17 | 0 | 2 | 0 |
+| **`recurring.html`** | 13 | 9 | 4 | 0 | 17 | 0 | 8 | 0 |
+| **`analytics.html`** | 19 | 14 | 5 | 0 | 17 | 0 | 1 | 0 |
+| **`reports.html`** | 14 | 9 | 5 | 0 | 17 | 0 | 4 | 0 |
+| **`intelligence.html`** | 14 | 11 | 3 | 0 | 17 | 0 | 3 | 0 |
+| **`settings.html`** | 17 | 12 | 5 | 0 | 17 | 0 | 5 | 0 |
 
 ---
 
 ## 2. Action Registry Audit Summary
 
-- **Registered Actions Count**: `42`
-- **Used Actions Count**: `33`
+- **Registered Actions Count**: `59`
+- **Used Actions Count**: `45`
 - **Unregistered Used Actions Count**: `0` (Must = 0)
 
 ### Registered Actions List
@@ -41,6 +44,7 @@
   "quick-create-budget",
   "quick-export-backup",
   "export-backup",
+  "import-backup",
   "add-transaction",
   "delete-transaction-record",
   "import-csv",
@@ -71,7 +75,23 @@
   "report-type-select",
   "save-settings",
   "reset-settings",
-  "settings-nav-tab"
+  "settings-nav-tab",
+  "open-add-account-modal",
+  "edit-account",
+  "delete-account",
+  "filter-accounts",
+  "open-add-recurring-modal",
+  "edit-recurring",
+  "delete-recurring",
+  "toggle-recurring",
+  "filter-recurring",
+  "refresh-intelligence",
+  "open-simulator-modal",
+  "reset-simulation",
+  "toggle-forecast-horizon",
+  "view-projections",
+  "filter-chart-period",
+  "toggle-chart-mode"
 ]
 ```
 
@@ -90,27 +110,39 @@
   "export-backup",
   "export-ledger",
   "export-report",
+  "filter-accounts",
   "filter-budget",
+  "filter-chart-period",
+  "filter-recurring",
   "filter-transactions",
   "generate-report",
   "goal-filter",
+  "import-backup",
   "import-csv",
   "next-page",
+  "open-add-account-modal",
+  "open-add-recurring-modal",
   "open-analytics-intelligence",
   "open-notifications",
   "open-quick-actions",
   "open-search",
+  "open-simulator-modal",
   "prev-page",
   "quick-add-transaction",
   "quick-create-budget",
   "quick-export-backup",
+  "refresh-intelligence",
   "report-period-select",
   "report-type-select",
   "reset-settings",
+  "reset-simulation",
   "save-settings",
   "settings-nav-tab",
+  "toggle-chart-mode",
+  "toggle-forecast-horizon",
   "toggle-sidebar",
-  "toggle-theme"
+  "toggle-theme",
+  "view-projections"
 ]
 ```
 
@@ -130,7 +162,11 @@
 | `dashboard.html` | Close / Action | `toggle-theme` | `actionDispatcher.handlers['toggle-theme']` | **PASS** |
 | `dashboard.html` | Close / Action | `open-notifications` | `actionDispatcher.handlers['open-notifications']` | **PASS** |
 | `dashboard.html` | Close / Action | `open-quick-actions` | `actionDispatcher.handlers['open-quick-actions']` | **PASS** |
-| `dashboard.html` | Close / Action | `open-analytics-intelligence` | `actionDispatcher.handlers['open-analytics-intelligence']` | **PASS** |
+| `dashboard.html` | 7D | `filter-chart-period` | `actionDispatcher.handlers['filter-chart-period']` | **PASS** |
+| `dashboard.html` | 30D | `filter-chart-period` | `actionDispatcher.handlers['filter-chart-period']` | **PASS** |
+| `dashboard.html` | 90D | `filter-chart-period` | `actionDispatcher.handlers['filter-chart-period']` | **PASS** |
+| `dashboard.html` | 1Y | `filter-chart-period` | `actionDispatcher.handlers['filter-chart-period']` | **PASS** |
+| `dashboard.html` | Area | `toggle-chart-mode` | `actionDispatcher.handlers['toggle-chart-mode']` | **PASS** |
 | `dashboard.html` | Close / Action | `open-analytics-intelligence` | `actionDispatcher.handlers['open-analytics-intelligence']` | **PASS** |
 | `dashboard.html` | Close / Action | `open-analytics-intelligence` | `actionDispatcher.handlers['open-analytics-intelligence']` | **PASS** |
 | `dashboard.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
@@ -144,6 +180,18 @@
 | `dashboard.html` | Close / Action | `quick-create-budget` | `actionDispatcher.handlers['quick-create-budget']` | **PASS** |
 | `dashboard.html` | Close / Action | `quick-export-backup` | `actionDispatcher.handlers['quick-export-backup']` | **PASS** |
 | `dashboard.html` | Cancel | `N/A` | `Modal.close()` | **PASS** |
+| `accounts.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
+| `accounts.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
+| `accounts.html` | Close / Action | `open-notifications` | `actionDispatcher.handlers['open-notifications']` | **PASS** |
+| `accounts.html` | Close / Action | `open-add-account-modal` | `actionDispatcher.handlers['open-add-account-modal']` | **PASS** |
+| `accounts.html` | All | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
+| `accounts.html` | Assets | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
+| `accounts.html` | Liabilities | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
+| `accounts.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `accounts.html` | Cancel | `N/A` | `Modal.close()` | **PASS** |
+| `accounts.html` | Save Account | `N/A` | `Form Submit Event` | **PASS** |
+| `accounts.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `accounts.html` | Dismiss All | `dismiss-all-notifications` | `actionDispatcher.handlers['dismiss-all-notifications']` | **PASS** |
 | `transactions.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
 | `transactions.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
 | `transactions.html` | Close / Action | `toggle-theme` | `actionDispatcher.handlers['toggle-theme']` | **PASS** |
@@ -185,6 +233,19 @@
 | `goals.html` | Dismiss All | `dismiss-all-notifications` | `actionDispatcher.handlers['dismiss-all-notifications']` | **PASS** |
 | `goals.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
 | `goals.html` | Understood | `N/A` | `Modal.close()` | **PASS** |
+| `recurring.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
+| `recurring.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
+| `recurring.html` | Close / Action | `open-notifications` | `actionDispatcher.handlers['open-notifications']` | **PASS** |
+| `recurring.html` | Close / Action | `open-add-recurring-modal` | `actionDispatcher.handlers['open-add-recurring-modal']` | **PASS** |
+| `recurring.html` | All | `filter-recurring` | `actionDispatcher.handlers['filter-recurring']` | **PASS** |
+| `recurring.html` | Subscriptions | `filter-recurring` | `actionDispatcher.handlers['filter-recurring']` | **PASS** |
+| `recurring.html` | Utilities & Bills | `filter-recurring` | `actionDispatcher.handlers['filter-recurring']` | **PASS** |
+| `recurring.html` | Income Streams | `filter-recurring` | `actionDispatcher.handlers['filter-recurring']` | **PASS** |
+| `recurring.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `recurring.html` | Cancel | `N/A` | `Modal.close()` | **PASS** |
+| `recurring.html` | Save Obligation | `N/A` | `Form Submit Event` | **PASS** |
+| `recurring.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `recurring.html` | Dismiss All | `dismiss-all-notifications` | `actionDispatcher.handlers['dismiss-all-notifications']` | **PASS** |
 | `analytics.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
 | `analytics.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
 | `analytics.html` | Close / Action | `toggle-theme` | `actionDispatcher.handlers['toggle-theme']` | **PASS** |
@@ -218,6 +279,20 @@
 | `reports.html` | Dismiss All | `N/A` | `Modal.close()` | **PASS** |
 | `reports.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
 | `reports.html` | Understood | `N/A` | `Modal.close()` | **PASS** |
+| `intelligence.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
+| `intelligence.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
+| `intelligence.html` | Close / Action | `open-notifications` | `actionDispatcher.handlers['open-notifications']` | **PASS** |
+| `intelligence.html` | Close / Action | `refresh-intelligence` | `actionDispatcher.handlers['refresh-intelligence']` | **PASS** |
+| `intelligence.html` | Close / Action | `open-simulator-modal` | `actionDispatcher.handlers['open-simulator-modal']` | **PASS** |
+| `intelligence.html` | Close / Action | `view-projections` | `actionDispatcher.handlers['view-projections']` | **PASS** |
+| `intelligence.html` | 3 Months | `toggle-forecast-horizon` | `actionDispatcher.handlers['toggle-forecast-horizon']` | **PASS** |
+| `intelligence.html` | 6 Months | `toggle-forecast-horizon` | `actionDispatcher.handlers['toggle-forecast-horizon']` | **PASS** |
+| `intelligence.html` | 12 Months | `toggle-forecast-horizon` | `actionDispatcher.handlers['toggle-forecast-horizon']` | **PASS** |
+| `intelligence.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `intelligence.html` | Reset Parameters | `reset-simulation` | `actionDispatcher.handlers['reset-simulation']` | **PASS** |
+| `intelligence.html` | Close Simulator | `N/A` | `Modal.close()` | **PASS** |
+| `intelligence.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
+| `intelligence.html` | Dismiss All | `dismiss-all-notifications` | `actionDispatcher.handlers['dismiss-all-notifications']` | **PASS** |
 | `settings.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
 | `settings.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
 | `settings.html` | Close / Action | `toggle-theme` | `actionDispatcher.handlers['toggle-theme']` | **PASS** |
@@ -227,6 +302,8 @@
 | `settings.html` | Close / Action | `save-settings` | `actionDispatcher.handlers['save-settings']` | **PASS** |
 | `settings.html` | Save Preferences | `save-settings` | `actionDispatcher.handlers['save-settings']` | **PASS** |
 | `settings.html` | Reset Defaults | `reset-settings` | `actionDispatcher.handlers['reset-settings']` | **PASS** |
+| `settings.html` | Export Backup JSON | `export-backup` | `actionDispatcher.handlers['export-backup']` | **PASS** |
+| `settings.html` | Restore Backup | `import-backup` | `actionDispatcher.handlers['import-backup']` | **PASS** |
 | `settings.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
 | `settings.html` | Clear | `clear-search` | `actionDispatcher.handlers['clear-search']` | **PASS** |
 | `settings.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
@@ -238,7 +315,7 @@
 
 ## 4. Navigation & Relative File Link Verification
 
-- Total Navigation Links Checked: `99`
+- Total Navigation Links Checked: `172`
 - Broken Relative Links (`href="#"`, missing file): `0`
 - Progressive Enhancement Compliance: Plain native `<a href="...">` links preserved for zero-JS navigation.
 
@@ -246,7 +323,7 @@
 
 ## 5. Form Control & Accessibility Matrix
 
-- Total Form Controls Audited: `19`
+- Total Form Controls Audited: `35`
 - Keyboard Access (`Tab`, `Enter`, `Space`, `ESC`): 100% Focus Retention Verified.
 - ARIA Labels & Roles: Verified on all topbar, modal, and drawer triggers.
 

@@ -25,15 +25,31 @@
   transform: translateY(0);
 }
 
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .btn-primary {
-  background-color: var(--color-brand-600);
+  background-color: var(--color-emerald-600);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
 }
 
 .btn-primary:hover {
-  background-color: var(--color-brand-500);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  background-color: var(--color-emerald-500);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);
+}
+
+.btn-accent {
+  background-color: var(--color-indigo-600);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+}
+
+.btn-accent:hover {
+  background-color: var(--color-indigo-500);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
 }
 
 .btn-secondary {

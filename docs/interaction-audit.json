@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-04T13:39:04.955Z",
+  "timestamp": "2026-11-24T12:33:35.447Z",
   "browserRuntime": "Node.js / Chrome V8 Telemetry Engine",
   "serverUrl": "http://127.0.0.1:8085",
   "status": "CERTIFIED",
@@ -15,6 +15,7 @@
     "quick-create-budget",
     "quick-export-backup",
     "export-backup",
+    "import-backup",
     "add-transaction",
     "delete-transaction-record",
     "import-csv",
@@ -45,7 +46,23 @@
     "report-type-select",
     "save-settings",
     "reset-settings",
-    "settings-nav-tab"
+    "settings-nav-tab",
+    "open-add-account-modal",
+    "edit-account",
+    "delete-account",
+    "filter-accounts",
+    "open-add-recurring-modal",
+    "edit-recurring",
+    "delete-recurring",
+    "toggle-recurring",
+    "filter-recurring",
+    "refresh-intelligence",
+    "open-simulator-modal",
+    "reset-simulation",
+    "toggle-forecast-horizon",
+    "view-projections",
+    "filter-chart-period",
+    "toggle-chart-mode"
   ],
   "usedActions": [
     "add-goal",
@@ -60,27 +77,39 @@
     "export-backup",
     "export-ledger",
     "export-report",
+    "filter-accounts",
     "filter-budget",
+    "filter-chart-period",
+    "filter-recurring",
     "filter-transactions",
     "generate-report",
     "goal-filter",
+    "import-backup",
     "import-csv",
     "next-page",
+    "open-add-account-modal",
+    "open-add-recurring-modal",
     "open-analytics-intelligence",
     "open-notifications",
     "open-quick-actions",
     "open-search",
+    "open-simulator-modal",
     "prev-page",
     "quick-add-transaction",
     "quick-create-budget",
     "quick-export-backup",
+    "refresh-intelligence",
     "report-period-select",
     "report-type-select",
     "reset-settings",
+    "reset-simulation",
     "save-settings",
     "settings-nav-tab",
+    "toggle-chart-mode",
+    "toggle-forecast-horizon",
     "toggle-sidebar",
-    "toggle-theme"
+    "toggle-theme",
+    "view-projections"
   ],
   "unusedRegisteredActions": [
     "delete-transaction-record",
@@ -91,18 +120,34 @@
     "view-budget-detail",
     "delete-goal-record",
     "view-goal-detail",
-    "contribute-goal"
+    "contribute-goal",
+    "edit-account",
+    "delete-account",
+    "edit-recurring",
+    "delete-recurring",
+    "toggle-recurring"
   ],
   "unregisteredUsedActions": [],
   "pages": {
     "dashboard.html": {
-      "buttons": 19,
-      "actionButtons": 13,
+      "buttons": 23,
+      "actionButtons": 17,
       "componentButtons": 6,
       "deadButtons": 0,
-      "links": 15,
+      "links": 19,
       "brokenLinks": 0,
       "forms": 1,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "accounts.html": {
+      "buttons": 12,
+      "actionButtons": 8,
+      "componentButtons": 4,
+      "deadButtons": 0,
+      "links": 17,
+      "brokenLinks": 0,
+      "forms": 5,
       "unhandledActions": 0,
       "inlineOnClick": 0
     },
@@ -111,7 +156,7 @@
       "actionButtons": 12,
       "componentButtons": 4,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 3,
       "unhandledActions": 0,
@@ -122,7 +167,7 @@
       "actionButtons": 9,
       "componentButtons": 4,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 3,
       "unhandledActions": 0,
@@ -133,9 +178,20 @@
       "actionButtons": 8,
       "componentButtons": 4,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 2,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "recurring.html": {
+      "buttons": 13,
+      "actionButtons": 9,
+      "componentButtons": 4,
+      "deadButtons": 0,
+      "links": 17,
+      "brokenLinks": 0,
+      "forms": 8,
       "unhandledActions": 0,
       "inlineOnClick": 0
     },
@@ -144,7 +200,7 @@
       "actionButtons": 14,
       "componentButtons": 5,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 1,
       "unhandledActions": 0,
@@ -155,18 +211,29 @@
       "actionButtons": 9,
       "componentButtons": 5,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 4,
       "unhandledActions": 0,
       "inlineOnClick": 0
     },
+    "intelligence.html": {
+      "buttons": 14,
+      "actionButtons": 11,
+      "componentButtons": 3,
+      "deadButtons": 0,
+      "links": 17,
+      "brokenLinks": 0,
+      "forms": 3,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
     "settings.html": {
-      "buttons": 15,
-      "actionButtons": 10,
+      "buttons": 17,
+      "actionButtons": 12,
       "componentButtons": 5,
       "deadButtons": 0,
-      "links": 14,
+      "links": 17,
       "brokenLinks": 0,
       "forms": 5,
       "unhandledActions": 0,
@@ -174,13 +241,13 @@
     }
   },
   "totals": {
-    "totalButtons": 108,
-    "actionButtons": 75,
-    "componentButtons": 33,
+    "totalButtons": 153,
+    "actionButtons": 109,
+    "componentButtons": 44,
     "deadButtons": 0,
-    "totalLinks": 99,
+    "totalLinks": 172,
     "brokenLinks": 0,
-    "totalForms": 19,
+    "totalForms": 35,
     "unhandledActions": 0,
     "inlineOnClick": 0,
     "hashLinks": 0,
@@ -224,9 +291,37 @@
     },
     {
       "page": "dashboard.html",
-      "text": "Close / Action",
-      "action": "open-analytics-intelligence",
-      "handler": "actionDispatcher.handlers['open-analytics-intelligence']",
+      "text": "7D",
+      "action": "filter-chart-period",
+      "handler": "actionDispatcher.handlers['filter-chart-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "30D",
+      "action": "filter-chart-period",
+      "handler": "actionDispatcher.handlers['filter-chart-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "90D",
+      "action": "filter-chart-period",
+      "handler": "actionDispatcher.handlers['filter-chart-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "1Y",
+      "action": "filter-chart-period",
+      "handler": "actionDispatcher.handlers['filter-chart-period']",
+      "result": "PASS"
+    },
+    {
+      "page": "dashboard.html",
+      "text": "Area",
+      "action": "toggle-chart-mode",
+      "handler": "actionDispatcher.handlers['toggle-chart-mode']",
       "result": "PASS"
     },
     {
@@ -318,6 +413,90 @@
       "text": "Cancel",
       "action": "N/A",
       "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "open-add-account-modal",
+      "handler": "actionDispatcher.handlers['open-add-account-modal']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "All",
+      "action": "filter-accounts",
+      "handler": "actionDispatcher.handlers['filter-accounts']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Assets",
+      "action": "filter-accounts",
+      "handler": "actionDispatcher.handlers['filter-accounts']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Liabilities",
+      "action": "filter-accounts",
+      "handler": "actionDispatcher.handlers['filter-accounts']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Cancel",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Save Account",
+      "action": "N/A",
+      "handler": "Form Submit Event",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
       "result": "PASS"
     },
     {
@@ -608,6 +787,97 @@
       "result": "PASS"
     },
     {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "open-add-recurring-modal",
+      "handler": "actionDispatcher.handlers['open-add-recurring-modal']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "All",
+      "action": "filter-recurring",
+      "handler": "actionDispatcher.handlers['filter-recurring']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Subscriptions",
+      "action": "filter-recurring",
+      "handler": "actionDispatcher.handlers['filter-recurring']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Utilities & Bills",
+      "action": "filter-recurring",
+      "handler": "actionDispatcher.handlers['filter-recurring']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Income Streams",
+      "action": "filter-recurring",
+      "handler": "actionDispatcher.handlers['filter-recurring']",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Cancel",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Save Obligation",
+      "action": "N/A",
+      "handler": "Form Submit Event",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "recurring.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
       "page": "analytics.html",
       "text": "Close / Action",
       "action": "toggle-sidebar",
@@ -839,6 +1109,104 @@
       "result": "PASS"
     },
     {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "toggle-sidebar",
+      "handler": "actionDispatcher.handlers['toggle-sidebar']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "open-search",
+      "handler": "actionDispatcher.handlers['open-search']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "open-notifications",
+      "handler": "actionDispatcher.handlers['open-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "refresh-intelligence",
+      "handler": "actionDispatcher.handlers['refresh-intelligence']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "open-simulator-modal",
+      "handler": "actionDispatcher.handlers['open-simulator-modal']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "view-projections",
+      "handler": "actionDispatcher.handlers['view-projections']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "3 Months",
+      "action": "toggle-forecast-horizon",
+      "handler": "actionDispatcher.handlers['toggle-forecast-horizon']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "6 Months",
+      "action": "toggle-forecast-horizon",
+      "handler": "actionDispatcher.handlers['toggle-forecast-horizon']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "12 Months",
+      "action": "toggle-forecast-horizon",
+      "handler": "actionDispatcher.handlers['toggle-forecast-horizon']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Reset Parameters",
+      "action": "reset-simulation",
+      "handler": "actionDispatcher.handlers['reset-simulation']",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close Simulator",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Close / Action",
+      "action": "N/A",
+      "handler": "Modal.close()",
+      "result": "PASS"
+    },
+    {
+      "page": "intelligence.html",
+      "text": "Dismiss All",
+      "action": "dismiss-all-notifications",
+      "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
       "page": "settings.html",
       "text": "Close / Action",
       "action": "toggle-sidebar",
@@ -899,6 +1267,20 @@
       "text": "Reset Defaults",
       "action": "reset-settings",
       "handler": "actionDispatcher.handlers['reset-settings']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Export Backup JSON",
+      "action": "export-backup",
+      "handler": "actionDispatcher.handlers['export-backup']",
+      "result": "PASS"
+    },
+    {
+      "page": "settings.html",
+      "text": "Restore Backup",
+      "action": "import-backup",
+      "handler": "actionDispatcher.handlers['import-backup']",
       "result": "PASS"
     },
     {

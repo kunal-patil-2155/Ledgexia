@@ -65,11 +65,46 @@ store.contributeGoal(goal.id, 500);
 const updatedGoal = store.getState().goals.find(g => g.id === goal.id);
 assert(updatedGoal.currentAmount === 1000, 'contributeGoal increments vault balance correctly');
 
-// 6. CSV Exporter Test
-const csv = Exporter.toCSV(store.getState().transactions);
+// 6. CSV Exporter Test & Injection Prevention
+const evilTx = [{ id: 'tx_evil', date: '2026-08-12', description: '=cmd|\' /C calc\'!A0', category: '@Malicious', amount: 100, type: 'expense' }];
+const csv = Exporter.toCSV(evilTx);
 assert(typeof csv === 'string' && csv.includes('ID,Date,Description,Category,Amount,Type'), 'Exporter.toCSV formats valid header rows');
+assert(csv.includes("'=cmd|") && csv.includes("'@Malicious"), 'Exporter.toCSV neutralizes CSV formula injection with prepended quote');
 
-// 7. Cleanup Test Records
+// 7. Balance Reconciliation Test on Delete Transaction
+const primaryAccBefore = store.getState().accounts.find(a => a.name === 'Primary Checking' || a.id === 'acc_1');
+const initBal = primaryAccBefore.balance;
+const tempExpense = store.addTransaction({
+  description: 'Balance Sync Test Expense',
+  type: 'expense',
+  amount: 250,
+  account: primaryAccBefore.name
+});
+const balAfterExpense = store.getState().accounts.find(a => a.id === primaryAccBefore.id).balance;
+assert(balAfterExpense === initBal - 250, 'addTransaction reduces account balance for expense');
+store.deleteTransaction(tempExpense.id);
+const balAfterDelete = store.getState().accounts.find(a => a.id === primaryAccBefore.id).balance;
+assert(balAfterDelete === initBal, 'deleteTransaction restores account balance upon transaction deletion');
+
+// 8. Accounts CRUD Test
+const newAcc = store.addAccount({ name: 'Venture Capital Fund', type: 'investment', balance: 50000 });
+assert(newAcc.id.startsWith('acc_'), 'addAccount creates valid account ID');
+assert(store.getState().accounts.some(a => a.id === newAcc.id), 'New account is persisted in store');
+store.editAccount(newAcc.id, { balance: 65000 });
+assert(store.getState().accounts.find(a => a.id === newAcc.id).balance === 65000, 'editAccount updates balance correctly');
+store.deleteAccount(newAcc.id);
+assert(!store.getState().accounts.some(a => a.id === newAcc.id), 'deleteAccount removes account correctly');
+
+// 9. Recurring CRUD Test
+const newRec = store.addRecurring({ name: 'Figma Professional', amount: 15, frequency: 'monthly', category: 'Software' });
+assert(newRec.id.startsWith('rec_'), 'addRecurring creates valid recurring ID');
+assert(store.getState().recurring.some(r => r.id === newRec.id), 'New recurring item stored in state');
+store.toggleRecurringStatus(newRec.id);
+assert(store.getState().recurring.find(r => r.id === newRec.id).status === 'paused', 'toggleRecurringStatus pauses subscription');
+store.deleteRecurring(newRec.id);
+assert(!store.getState().recurring.some(r => r.id === newRec.id), 'deleteRecurring cleans up schedule');
+
+// 10. Cleanup Test Records
 store.deleteTransaction(newTx.id);
 store.deleteBudget(bgt.id);
 store.deleteGoal(goal.id);

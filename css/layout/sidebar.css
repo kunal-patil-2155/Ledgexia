@@ -45,17 +45,17 @@
 .brand-icon {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, var(--color-brand-500), var(--color-brand-700));
+  background: linear-gradient(135deg, var(--color-emerald-500), var(--color-indigo-600));
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
 }
 
 .brand-text span {
-  color: var(--color-brand-500);
+  color: var(--color-emerald-500);
 }
 
 .sidebar-nav {
@@ -101,9 +101,9 @@
 }
 
 .nav-item.active a {
-  background-color: var(--color-brand-600);
+  background-color: var(--color-emerald-600);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
 }
 
 .nav-item .nav-badge {

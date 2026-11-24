@@ -6,23 +6,34 @@
 import { store } from '../core/state.js';
 import { Modal } from '../components/modal.js';
 import { Toast } from '../components/toast.js';
+import { FormatUtil } from '../utils/formatting.js';
 
 export class Importer {
   /**
    * Import JSON system backup
+   * Supports root schema or nested state_v1 / app_state schemas.
    * @param {File} file 
    */
   static async importJSON(file) {
     try {
       const text = await file.text();
-      const backup = JSON.parse(text);
+      const raw = JSON.parse(text);
 
-      if (!backup.transactions && !backup.accounts && !backup.budgets) {
-        throw new Error('Invalid backup file structure.');
+      // Unpack nested state if present (e.g. from storage dump or BackupManager)
+      const backup = raw.state_v1 || raw.app_state || raw;
+
+      if (!backup.transactions && !backup.accounts && !backup.budgets && !backup.goals && !backup.recurring) {
+        throw new Error('Invalid backup file structure: No finance entities found.');
       }
 
+      const txCount = backup.transactions?.length || 0;
+      const accCount = backup.accounts?.length || 0;
+      const bgtCount = backup.budgets?.length || 0;
+      const golCount = backup.goals?.length || 0;
+      const recCount = backup.recurring?.length || 0;
+
       Modal.openCustom('Restore System Backup', `
-        <p class="text-sm mb-3">Found <strong>${backup.transactions?.length || 0}</strong> transactions, <strong>${backup.budgets?.length || 0}</strong> budgets, and <strong>${backup.goals?.length || 0}</strong> goals in backup file.</p>
+        <p class="text-sm mb-3">Found <strong>${txCount}</strong> transactions, <strong>${accCount}</strong> accounts, <strong>${bgtCount}</strong> budgets, <strong>${golCount}</strong> goals, and <strong>${recCount}</strong> recurring rules.</p>
         <p class="text-xs text-warning mb-4">Warning: Restoring will merge data into your active local workspace.</p>
         <div class="flex justify-end gap-2">
           <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
@@ -32,12 +43,14 @@ export class Importer {
         const confirmBtn = modalEl.querySelector('#confirm-restore-btn');
         if (confirmBtn) {
           confirmBtn.addEventListener('click', () => {
+            const currentState = store.getState();
             store.setState({
-              transactions: backup.transactions || store.getState().transactions,
-              budgets: backup.budgets || store.getState().budgets,
-              goals: backup.goals || store.getState().goals,
-              accounts: backup.accounts || store.getState().accounts,
-              settings: backup.settings || store.getState().settings
+              transactions: backup.transactions || currentState.transactions,
+              accounts: backup.accounts || currentState.accounts,
+              budgets: backup.budgets || currentState.budgets,
+              goals: backup.goals || currentState.goals,
+              recurring: backup.recurring || currentState.recurring || [],
+              settings: backup.settings || currentState.settings
             });
             Modal.closeCustom();
             Toast.show({
@@ -58,7 +71,7 @@ export class Importer {
   }
 
   /**
-   * Import CSV statement file
+   * Import CSV statement file with XSS sanitization
    * @param {File} file 
    */
   static async importCSV(file) {
@@ -72,7 +85,7 @@ export class Importer {
       const parsedRecords = [];
 
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(c => c.trim().replace(/"/g, ''));
+        const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''));
         if (cols.length >= 4) {
           const date = cols[0] || new Date().toISOString().split('T')[0];
           const description = cols[1] || 'Imported Entry';
@@ -86,10 +99,16 @@ export class Importer {
 
       if (parsedRecords.length === 0) throw new Error('No valid records parsed from CSV.');
 
+      const previewRows = parsedRecords.slice(0, 5).map(r => {
+        const safeDesc = FormatUtil.escapeHTML(r.description);
+        const safeDate = FormatUtil.escapeHTML(r.date);
+        return `<div>${safeDate} | ${safeDesc} | $${r.amount.toFixed(2)} (${r.type})</div>`;
+      }).join('');
+
       Modal.openCustom('Confirm CSV Ledger Import', `
-        <p class="text-sm mb-3">Parsed <strong>${parsedRecords.length}</strong> transaction entries from <em>${file.name}</em>.</p>
-        <div style="max-height: 180px; overflow-y: auto; background: var(--bg-tertiary);" class="p-2 rounded mb-4 text-xs font-mono">
-          ${parsedRecords.slice(0, 5).map(r => `<div>${r.date} | ${r.description} | $${r.amount} (${r.type})</div>`).join('')}
+        <p class="text-sm mb-3">Parsed <strong>${parsedRecords.length}</strong> transaction entries from <em>${FormatUtil.escapeHTML(file.name)}</em>.</p>
+        <div style="max-height: 180px; overflow-y: auto; background: var(--bg-surface-elevated);" class="p-2 rounded mb-4 text-xs font-mono">
+          ${previewRows}
           ${parsedRecords.length > 5 ? `<div class="text-muted mt-1">...and ${parsedRecords.length - 5} more entries</div>` : ''}
         </div>
         <div class="flex justify-end gap-2">
@@ -98,6 +117,29 @@ export class Importer {
         </div>
       `, (modalEl) => {
         const confirmBtn = modalEl.querySelector('#confirm-csv-btn');
+        if (confirmBtn) {
+          confirmBtn.addEventListener('click', () => {
+            parsedRecords.forEach(rec => {
+              store.addTransaction(rec);
+            });
+            Modal.closeCustom();
+            Toast.show({
+              type: 'success',
+              title: 'CSV Import Complete',
+              message: `Added ${parsedRecords.length} transactions to your ledger.`
+            });
+          });
+        }
+      });
+    } catch (err) {
+      Toast.show({
+        type: 'error',
+        title: 'Import Failed',
+        message: err.message || 'Could not parse CSV file.'
+      });
+    }
+  }
+}
         if (confirmBtn) {
           confirmBtn.addEventListener('click', () => {
             parsedRecords.forEach(rec => store.addTransaction(rec));

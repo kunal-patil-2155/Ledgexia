@@ -15,6 +15,13 @@ export async function loadDemoData() {
       transactions: data.transactions || [],
       budgets: data.budgets || [],
       goals: data.goals || [],
+      recurring: data.recurring || [
+        { id: 'rec_netflix', name: 'Netflix Premium 4K', category: 'Entertainment', amount: 22.99, frequency: 'monthly', nextDate: '2026-08-18', accountId: 'acc_main_checking', type: 'subscription', status: 'active' },
+        { id: 'rec_spotify', name: 'Spotify Family Plan', category: 'Entertainment', amount: 16.99, frequency: 'monthly', nextDate: '2026-08-22', accountId: 'acc_main_checking', type: 'subscription', status: 'active' },
+        { id: 'rec_equinix', name: 'Equinix Cloud Hosting', category: 'Infrastructure', amount: 289.50, frequency: 'monthly', nextDate: '2026-09-10', accountId: 'acc_main_checking', type: 'bill', status: 'active' },
+        { id: 'rec_water', name: 'Metropolitan Water Utility', category: 'Utilities', amount: 65.40, frequency: 'monthly', nextDate: '2026-09-08', accountId: 'acc_main_checking', type: 'bill', status: 'active' },
+        { id: 'rec_gym', name: 'Equinox Athletic Club', category: 'Health & Fitness', amount: 260.00, frequency: 'monthly', nextDate: '2026-09-01', accountId: 'acc_main_checking', type: 'subscription', status: 'active' }
+      ],
       healthSummary: data.healthSummary || {},
       settings: {
         theme: 'dark',

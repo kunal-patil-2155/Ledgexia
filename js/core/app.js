@@ -28,6 +28,9 @@ import { GoalsFeature } from '../features/goals.js';
 import { DashboardFeature } from '../features/dashboard.js';
 import { AnalyticsFeature } from '../features/analytics.js';
 import { ReportsFeature } from '../features/reports.js';
+import { AccountsFeature } from '../features/accounts.js';
+import { RecurringFeature } from '../features/recurring.js';
+import { IntelligenceFeature } from '../features/intelligence.js';
 
 class Application {
   constructor() {
@@ -102,6 +105,9 @@ class Application {
       GoalsFeature.init();
       AnalyticsFeature.init();
       ReportsFeature.init();
+      AccountsFeature.init();
+      RecurringFeature.init();
+      IntelligenceFeature.init();
 
       Modal.ensureModalMarkup('search-modal');
       Modal.ensureModalMarkup('notifications-modal');
@@ -458,6 +464,117 @@ class Application {
           type: 'info',
           title: 'Settings Section',
           message: `Switched to ${element ? element.textContent.trim() : 'General'} section.`
+        });
+      },
+
+      'import-backup': () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.onchange = (e) => {
+          if (e.target.files.length > 0) {
+            Importer.importJSON(e.target.files[0]);
+          }
+        };
+        input.click();
+      },
+
+      // Accounts Feature Actions
+      'open-add-account-modal': () => {
+        AccountsFeature.openAddModal();
+      },
+
+      'edit-account': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) AccountsFeature.openEditModal(id);
+      },
+
+      'delete-account': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) store.deleteAccount(id);
+      },
+
+      'filter-accounts': (el) => {
+        const filter = el.getAttribute('data-filter') || 'all';
+        AccountsFeature.setFilter(filter);
+        document.querySelectorAll('[data-action="filter-accounts"]').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      },
+
+      // Recurring Feature Actions
+      'open-add-recurring-modal': () => {
+        RecurringFeature.openAddModal();
+      },
+
+      'edit-recurring': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) RecurringFeature.openEditModal(id);
+      },
+
+      'delete-recurring': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) store.deleteRecurring(id);
+      },
+
+      'toggle-recurring': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) store.toggleRecurringStatus(id);
+      },
+
+      'filter-recurring': (el) => {
+        const filter = el.getAttribute('data-filter') || 'all';
+        RecurringFeature.setFilter(filter);
+        document.querySelectorAll('[data-action="filter-recurring"]').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      },
+
+      // Intelligence Feature Actions
+      'refresh-intelligence': () => {
+        IntelligenceFeature.render();
+        Toast.show({
+          type: 'info',
+          title: 'Models Recalculated',
+          message: 'Recalculated financial health index and spending anomaly scans.'
+        });
+      },
+
+      'open-simulator-modal': () => {
+        IntelligenceFeature.openSimulatorModal();
+      },
+
+      'reset-simulation': () => {
+        IntelligenceFeature.resetSimulation();
+      },
+
+      'toggle-forecast-horizon': (el) => {
+        const months = parseInt(el.getAttribute('data-months'), 10) || 6;
+        IntelligenceFeature.setForecastHorizon(months);
+        document.querySelectorAll('[data-action="toggle-forecast-horizon"]').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      },
+
+      'view-projections': () => {
+        const chartEl = document.getElementById('forecast-chart-container');
+        if (chartEl) chartEl.scrollIntoView({ behavior: 'smooth' });
+      },
+
+      // Chart Controls
+      'filter-chart-period': (el) => {
+        const period = el.getAttribute('data-period') || '30d';
+        ChartComponent.setPeriod(period);
+        document.querySelectorAll('[data-action="filter-chart-period"]').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      },
+
+      'toggle-chart-mode': (el) => {
+        const current = ChartComponent.activeMode;
+        const next = current === 'area' ? 'bar' : (current === 'bar' ? 'line' : 'area');
+        ChartComponent.setMode(next);
+        el.textContent = next === 'area' ? 'Bar' : (next === 'bar' ? 'Line' : 'Area');
+        Toast.show({
+          type: 'info',
+          title: 'Chart View',
+          message: `Switched chart view to ${next} visualization mode.`
         });
       }
     });

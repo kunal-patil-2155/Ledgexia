@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ledgexia Intelligence - Deterministic Financial Modeling, Anomaly Detection & Scenario Simulation">
+  <meta name="theme-color" content="#060913">
+  <title>Intelligence Center | Ledgexia Intelligence Hub</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Core & Layout Styles -->
+  <link rel="stylesheet" href="css/core/variables.css">
+  <link rel="stylesheet" href="css/core/reset.css">
+  <link rel="stylesheet" href="css/core/utilities.css">
+  <link rel="stylesheet" href="css/layout/app-shell.css">
+  <link rel="stylesheet" href="css/layout/sidebar.css">
+  <link rel="stylesheet" href="css/layout/topbar.css">
+
+  <!-- Component Styles -->
+  <link rel="stylesheet" href="css/components/buttons.css">
+  <link rel="stylesheet" href="css/components/cards.css">
+  <link rel="stylesheet" href="css/components/badges.css">
+  <link rel="stylesheet" href="css/components/forms.css">
+  <link rel="stylesheet" href="css/components/tables.css">
+  <link rel="stylesheet" href="css/components/modal.css">
+  <link rel="stylesheet" href="css/components/toast.css">
+  <link rel="stylesheet" href="css/components/chart.css">
+
+  <style>
+    .intelligence-hero-banner {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      margin-bottom: var(--space-6);
+      position: relative;
+      overflow: hidden;
+    }
+    .score-circle-wrapper {
+      position: relative;
+      width: 140px;
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .score-number {
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .dna-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 6px 14px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-semibold);
+    }
+    .scenario-slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- Sidebar Navigation Drawer -->
+    <aside class="app-sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <a href="dashboard.html" class="brand-logo">
+          <div class="brand-icon">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </div>
+          <div class="brand-text">Ledgexia<span>.</span></div>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Core Finance</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="dashboard.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Overview</span></a></li>
+            <li class="nav-item"><a href="accounts.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg><span>Accounts</span></a></li>
+            <li class="nav-item"><a href="transactions.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Transactions</span></a></li>
+            <li class="nav-item"><a href="budgets.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg><span>Budgets</span></a></li>
+            <li class="nav-item"><a href="goals.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg><span>Goals</span></a></li>
+            <li class="nav-item"><a href="recurring.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>Recurring</span></a></li>
+          </ul>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Intelligence & Insights</div>
+          <ul class="nav-list">
+            <li class="nav-item"><a href="analytics.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Analytics</span></a></li>
+            <li class="nav-item"><a href="reports.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span>Reports</span></a></li>
+            <li class="nav-item active"><a href="intelligence.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Intelligence</span></a></li>
+            <li class="nav-item"><a href="settings.html"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile-pill">
+          <div class="user-avatar">LX</div>
+          <div class="user-info">
+            <div class="user-name">Alex Mercer</div>
+            <div class="user-role">Premium Member</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- App Main Wrapper -->
+    <div class="app-main">
+
+      <!-- Top Header Navigation Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" data-action="toggle-sidebar" aria-label="Toggle navigation menu">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="page-title-group">
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+              <a href="dashboard.html">Ledgexia</a>
+              <span>/</span>
+              <span>Intelligence</span>
+            </nav>
+            <h1 class="page-title">Financial Intelligence Center</h1>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-bar-placeholder" data-action="open-search" role="button" tabindex="0" aria-label="Search intelligence insights">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <span>Search algorithms, anomalies...</span>
+            <span class="search-kbd">Ctrl K</span>
+          </div>
+
+          <button class="topbar-icon-btn" data-action="open-notifications" aria-label="View notifications">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span class="notification-badge" id="topbar-notification-badge" style="display: none;"></span>
+          </button>
+
+          <button class="btn btn-primary btn-sm flex items-center gap-2" data-action="refresh-intelligence">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Recalculate Models</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Viewport Content -->
+      <main class="viewport-content" id="intelligence-page-container">
+
+        <!-- Intelligence Hero: Holistic Financial Health & Persona -->
+        <section class="intelligence-hero-banner flex justify-between items-center gap-6">
+          <div class="flex items-center gap-6">
+            <div class="score-circle-wrapper">
+              <svg width="140" height="140" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="58" fill="none" stroke="var(--border-subtle)" stroke-width="12"></circle>
+                <circle id="intel-score-ring" cx="70" cy="70" r="58" fill="none" stroke="var(--color-emerald-500)" stroke-width="12" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="91" transform="rotate(-90 70 70)"></circle>
+              </svg>
+              <div class="absolute flex-col items-center">
+                <span class="score-number text-success" id="intel-health-score-value">84</span>
+                <span class="text-xs text-muted uppercase font-bold tracking-wider">Health</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center gap-3 mb-2">
+                <h2 class="text-xl font-bold" id="intel-health-score-rating">Robust Financial Health</h2>
+                <span class="badge badge-success" id="intel-health-badge">Grade A</span>
+              </div>
+              <p class="text-secondary text-sm max-w-xl mb-3" id="intel-health-summary">
+                Your savings rate is in the top decile, with strong liquidity runway covering over 5 months of fixed obligations. Adherence to category budgets is at 92%.
+              </p>
+              <div class="flex items-center gap-3">
+                <div class="dna-pill">
+                  <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--color-indigo-400)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                  <span>Financial DNA:</span>
+                  <span class="text-primary font-bold" id="intel-dna-archetype">Disciplined Accumulator</span>
+                </div>
+                <div class="dna-pill">
+                  <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--color-emerald-500)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                  <span>Momentum:</span>
+                  <span class="text-success font-bold" id="intel-momentum-index">+14.2% / mo</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 min-w-56">
+            <button class="btn btn-secondary btn-sm justify-between w-full" data-action="open-simulator-modal">
+              <span>Run Scenario Simulator</span>
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <button class="btn btn-secondary btn-sm justify-between w-full" data-action="view-projections">
+              <span>View 12-Month Forecast</span>
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- 4 Sub-metrics for Health Score Dimensions -->
+        <section class="grid grid-cols-4 gap-4 mb-6">
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Savings Velocity</span>
+              <span class="badge badge-brand" id="sub-metric-savings-score">90 / 100</span>
+            </div>
+            <div class="metric-value text-success" id="sub-metric-savings-rate">32.4%</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Ratio of net surplus to gross income</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Runway & Liquidity</span>
+              <span class="badge badge-success" id="sub-metric-runway-score">85 / 100</span>
+            </div>
+            <div class="metric-value" id="sub-metric-runway-months">5.4 Months</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Emergency cash buffer at baseline burn</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Debt-to-Asset Ratio</span>
+              <span class="badge badge-success" id="sub-metric-debt-score">88 / 100</span>
+            </div>
+            <div class="metric-value text-primary" id="sub-metric-debt-ratio">11.8%</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Total liabilities divided by assets</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="metric-header">
+              <span class="metric-label">Budget Adherence</span>
+              <span class="badge badge-brand" id="sub-metric-adherence-score">78 / 100</span>
+            </div>
+            <div class="metric-value text-warning" id="sub-metric-adherence-rate">88.5%</div>
+            <div class="metric-footer">
+              <span class="text-xs text-secondary">Spend within designated budget caps</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Anomaly Detection & Deterministic Spending Insights -->
+        <section class="grid grid-cols-2 gap-6 mb-6">
+
+          <!-- Anomaly Detection Stream -->
+          <div class="card">
+            <div class="card-header flex justify-between items-center">
+              <div>
+                <h3 class="card-title flex items-center gap-2">
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-rose-500)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                  <span>Detected Outliers & Variance Anomalies</span>
+                </h3>
+                <p class="card-subtitle">Statistical deviation (>2.5σ) and suspicious frequency checks</p>
+              </div>
+              <span class="badge badge-danger" id="anomalies-count-badge">0 Flagged</span>
+            </div>
+            <div class="card-body p-0" id="anomalies-list-container">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Spending Patterns Analysis -->
+          <div class="card">
+            <div class="card-header flex justify-between items-center">
+              <div>
+                <h3 class="card-title flex items-center gap-2">
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--color-indigo-400)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                  <span>Behavioral Spending Patterns</span>
+                </h3>
+                <p class="card-subtitle">Temporal cycles, discretionary ratios, and burn concentration</p>
+              </div>
+            </div>
+            <div class="card-body" id="patterns-container">
+              <div class="flex-col gap-4">
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span class="text-secondary">Fixed vs Discretionary Ratio</span>
+                    <span class="font-semibold" id="pattern-ratio-label">62% Fixed / 38% Discretionary</span>
+                  </div>
+                  <div class="progress-bar-bg" style="height: 8px; border-radius: 4px; background: var(--bg-surface-elevated); overflow: hidden; display: flex;">
+                    <div id="pattern-bar-fixed" style="width: 62%; background: var(--color-indigo-500);"></div>
+                    <div id="pattern-bar-disc" style="width: 38%; background: var(--color-emerald-500);"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-2">
+                  <div class="p-3 bg-surface-elevated rounded">
+                    <div class="text-xs text-muted">Weekend Spend Surge</div>
+                    <div class="text-lg font-bold text-primary mt-1" id="pattern-weekend-surge">+24% vs Weekdays</div>
+                    <div class="text-xs text-secondary mt-1">Saturday is highest burn day</div>
+                  </div>
+                  <div class="p-3 bg-surface-elevated rounded">
+                    <div class="text-xs text-muted">Recurring vs One-Off</div>
+                    <div class="text-lg font-bold text-primary mt-1" id="pattern-recurring-ratio">44% Automated</div>
+                    <div class="text-xs text-secondary mt-1">Predictable baseline flow</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Scenario Simulation & Multi-Horizon Projections -->
+        <section class="card mb-6">
+          <div class="card-header flex justify-between items-center">
+            <div>
+              <h3 class="card-title">Deterministic Multi-Horizon Wealth Forecast</h3>
+              <p class="card-subtitle">Projected net worth and cashflow trajectories based on trailing trends</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm active" data-action="toggle-forecast-horizon" data-months="3">3 Months</button>
+              <button class="btn btn-secondary btn-sm" data-action="toggle-forecast-horizon" data-months="6">6 Months</button>
+              <button class="btn btn-secondary btn-sm" data-action="toggle-forecast-horizon" data-months="12">12 Months</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="forecast-chart-container" style="min-height: 260px;">
+              <!-- Rendered by SVG chart engine -->
+            </div>
+            <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-subtle">
+              <div>
+                <span class="text-xs text-muted">Projected Net Worth</span>
+                <div class="text-lg font-bold text-success mt-1" id="forecast-target-networth">$0.00</div>
+              </div>
+              <div>
+                <span class="text-xs text-muted">Cumulative Projected Savings</span>
+                <div class="text-lg font-bold text-primary mt-1" id="forecast-cumulative-savings">$0.00</div>
+              </div>
+              <div>
+                <span class="text-xs text-muted">Estimated Goal Completion</span>
+                <div class="text-lg font-bold text-indigo-400 mt-1" id="forecast-goal-horizon">2 Goals on Track</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Scenario Simulator Modal -->
+  <dialog id="simulator-modal" class="modal-dialog" closedby="any" aria-labelledby="simulator-modal-title">
+    <div class="modal-content" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 id="simulator-modal-title" class="modal-title">Financial Decision Engine: "What-If" Sandbox</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body flex-col gap-4">
+        <p class="text-sm text-secondary">
+          Simulate strategic changes to discretionary spending, income adjustments, or debt additions to observe instant net worth impacts across 12 months.
+        </p>
+
+        <div class="scenario-slider-group p-4 bg-surface-elevated rounded">
+          <div class="flex justify-between items-center">
+            <label for="sim-dining-cut" class="text-sm font-medium">Cut Dining & Entertainment Spend</label>
+            <span class="badge badge-brand" id="sim-dining-val">0%</span>
+          </div>
+          <input type="range" id="sim-dining-cut" min="0" max="60" value="0" step="5" class="w-full">
+        </div>
+
+        <div class="scenario-slider-group p-4 bg-surface-elevated rounded">
+          <div class="flex justify-between items-center">
+            <label for="sim-income-boost" class="text-sm font-medium">Monthly Income Increase ($/mo)</label>
+            <span class="badge badge-brand" id="sim-income-val">+$0/mo</span>
+          </div>
+          <input type="range" id="sim-income-boost" min="0" max="3000" value="0" step="100" class="w-full">
+        </div>
+
+        <div class="scenario-slider-group p-4 bg-surface-elevated rounded">
+          <div class="flex justify-between items-center">
+            <label for="sim-new-debt" class="text-sm font-medium">New Recurring Obligation (Loan / Car) ($/mo)</label>
+            <span class="badge badge-danger" id="sim-debt-val">+$0/mo</span>
+          </div>
+          <input type="range" id="sim-new-debt" min="0" max="1500" value="0" step="50" class="w-full">
+        </div>
+
+        <!-- Simulation Results Preview -->
+        <div class="p-4 bg-emerald-dim border border-emerald-500 rounded flex justify-between items-center mt-2">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted font-bold">12-Month Net Difference</div>
+            <div class="text-2xl font-bold text-success mt-1" id="sim-result-diff">+$0.00</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted font-bold">New Emergency Runway</div>
+            <div class="text-lg font-bold text-primary mt-1" id="sim-result-runway">5.4 Months</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-action="reset-simulation">Reset Parameters</button>
+        <button type="button" class="btn btn-primary" data-modal-close>Close Simulator</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Notifications Modal -->
+  <dialog id="notifications-modal" class="modal-dialog" closedby="any" aria-labelledby="notifications-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="notifications-modal-title" class="modal-title">Notifications</h3>
+        <button class="modal-close-btn" data-modal-close aria-label="Close notifications modal">&times;</button>
+      </div>
+      <div class="modal-body" id="notifications-list-container"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" data-action="dismiss-all-notifications">Dismiss All</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="dashboard.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg><span>Home</span></a>
+    <a href="accounts.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg><span>Accounts</span></a>
+    <a href="transactions.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span>Ledger</span></a>
+    <a href="intelligence.html" class="mobile-nav-item active"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Intel</span></a>
+    <a href="settings.html" class="mobile-nav-item"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>Settings</span></a>
+  </nav>
+
+  <script type="module" src="js/core/app.js"></script>
+</body>
+</html>

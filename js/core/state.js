@@ -15,10 +15,18 @@ class Store {
         avatar: 'LX'
       },
       accounts: [
-        { id: 'acc_1', name: 'Primary Checking', type: 'checking', balance: 14250.00, accountNumber: '•••• 4821' },
-        { id: 'acc_2', name: 'High-Yield Savings', type: 'savings', balance: 28400.50, accountNumber: '•••• 9104' },
-        { id: 'acc_3', name: 'Emergency Vault', type: 'vault', balance: 12500.00, accountNumber: '•••• 3312' },
-        { id: 'acc_4', name: 'Investment Portfolio', type: 'investment', balance: 45200.75, accountNumber: '•••• 7720' }
+        { id: 'acc_1', name: 'Primary Checking', type: 'checking', balance: 14250.00, accountNumber: '•••• 4821', institution: 'Chase Bank', isPrimary: true },
+        { id: 'acc_2', name: 'High-Yield Savings', type: 'savings', balance: 28400.50, accountNumber: '•••• 9104', institution: 'Marcus Goldman Sachs', isPrimary: false },
+        { id: 'acc_3', name: 'Emergency Vault', type: 'savings', balance: 12500.00, accountNumber: '•••• 3312', institution: 'Treasury Direct', isPrimary: false },
+        { id: 'acc_4', name: 'Investment Portfolio', type: 'investment', balance: 45200.75, accountNumber: '•••• 7720', institution: 'Vanguard', isPrimary: false },
+        { id: 'acc_5', name: 'Sapphire Reserve Card', type: 'credit', balance: 1840.25, accountNumber: '•••• 6632', institution: 'Chase Bank', isPrimary: false }
+      ],
+      recurring: [
+        { id: 'rec_netflix', name: 'Netflix Premium 4K', category: 'Entertainment', amount: 22.99, frequency: 'monthly', nextDate: '2026-08-18', accountId: 'acc_1', type: 'subscription', status: 'active' },
+        { id: 'rec_spotify', name: 'Spotify Family Plan', category: 'Entertainment', amount: 16.99, frequency: 'monthly', nextDate: '2026-08-22', accountId: 'acc_1', type: 'subscription', status: 'active' },
+        { id: 'rec_equinix', name: 'Equinix Cloud Hosting', category: 'Infrastructure', amount: 289.50, frequency: 'monthly', nextDate: '2026-09-10', accountId: 'acc_1', type: 'bill', status: 'active' },
+        { id: 'rec_water', name: 'Metropolitan Water Utility', category: 'Utilities', amount: 65.40, frequency: 'monthly', nextDate: '2026-09-08', accountId: 'acc_1', type: 'bill', status: 'active' },
+        { id: 'rec_gym', name: 'Equinox Athletic Club', category: 'Health & Fitness', amount: 260.00, frequency: 'monthly', nextDate: '2026-09-01', accountId: 'acc_1', type: 'subscription', status: 'active' }
       ],
       transactions: [
         { id: 'tx_1001', date: '2026-08-11', description: 'Stripe Recurring Payout', category: 'Income', amount: 4250.00, type: 'income', account: 'Primary Checking', status: 'cleared' },
@@ -111,6 +119,7 @@ class Store {
       transactions: this.state.transactions,
       budgets: this.state.budgets,
       goals: this.state.goals,
+      recurring: this.state.recurring,
       notifications: this.state.notifications,
       settings: this.state.settings
     });
@@ -188,12 +197,153 @@ class Store {
   deleteTransaction(id) {
     const target = this.state.transactions.find(tx => tx.id === id);
     const transactions = this.state.transactions.filter(tx => tx.id !== id);
-    this.setState({ transactions });
+    
+    // Balance reconciliation: reverse the transaction's effect on account
+    let accounts = this.state.accounts;
+    if (target) {
+      accounts = this.state.accounts.map(acc => {
+        if (acc.name === target.account || acc.id === target.account || acc.id === target.accountId) {
+          // If deleted transaction was income, reduce balance. If expense, refund balance.
+          const reverseDelta = target.type === 'income' ? -target.amount : target.amount;
+          return { ...acc, balance: Math.max(0, acc.balance + reverseDelta) };
+        }
+        return acc;
+      });
+    }
+
+    this.setState({ transactions, accounts });
     if (target) {
       this.addNotification({
         title: 'Transaction Removed',
-        message: `Removed ${target.description} from ledger.`,
+        message: `Removed ${target.description} from ledger and adjusted account balance.`,
         type: 'warning'
+      });
+    }
+  }
+
+  // --- Accounts Actions ---
+  addAccount(acc) {
+    const newAcc = {
+      id: `acc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: acc.name || 'New Account',
+      type: acc.type || 'checking',
+      balance: parseFloat(acc.balance) || 0,
+      accountNumber: acc.accountNumber || (acc.mask ? `•••• ${acc.mask}` : '•••• 0000'),
+      institution: acc.institution || acc.name || 'Financial Institution',
+      isPrimary: Boolean(acc.isPrimary)
+    };
+    const accounts = [...this.state.accounts, newAcc];
+    this.setState({ accounts });
+    this.addNotification({
+      title: 'Account Connected',
+      message: `Connected ${newAcc.name} (${newAcc.type}) with balance of $${newAcc.balance.toFixed(2)}.`,
+      type: 'success'
+    });
+    return newAcc;
+  }
+
+  editAccount(id, updatedAcc) {
+    const accounts = this.state.accounts.map(acc => {
+      if (acc.id === id) {
+        return {
+          ...acc,
+          ...updatedAcc,
+          balance: updatedAcc.balance !== undefined ? parseFloat(updatedAcc.balance) : acc.balance
+        };
+      }
+      return acc;
+    });
+    this.setState({ accounts });
+    this.addNotification({
+      title: 'Account Updated',
+      message: `Updated account details for ${updatedAcc.name || id}.`,
+      type: 'info'
+    });
+  }
+
+  deleteAccount(id) {
+    const target = this.state.accounts.find(a => a.id === id);
+    const accounts = this.state.accounts.filter(a => a.id !== id);
+    this.setState({ accounts });
+    if (target) {
+      this.addNotification({
+        title: 'Account Disconnected',
+        message: `Removed ${target.name} from portfolio.`,
+        type: 'warning'
+      });
+    }
+  }
+
+  // --- Recurring Actions ---
+  addRecurring(rec) {
+    const newRec = {
+      id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: rec.name || 'Recurring Service',
+      amount: parseFloat(rec.amount) || 0,
+      frequency: rec.frequency || 'monthly',
+      nextDate: rec.nextDate || new Date().toISOString().split('T')[0],
+      category: rec.category || 'General',
+      accountId: rec.accountId || (this.state.accounts[0] ? this.state.accounts[0].id : 'acc_1'),
+      type: rec.type || 'subscription',
+      status: rec.status || 'active'
+    };
+    const recurring = [...(this.state.recurring || []), newRec];
+    this.setState({ recurring });
+    this.addNotification({
+      title: 'Recurring Schedule Added',
+      message: `Created ${newRec.frequency} obligation "${newRec.name}" ($${newRec.amount.toFixed(2)}).`,
+      type: 'success'
+    });
+    return newRec;
+  }
+
+  editRecurring(id, updatedRec) {
+    const recurring = (this.state.recurring || []).map(r => {
+      if (r.id === id) {
+        return {
+          ...r,
+          ...updatedRec,
+          amount: updatedRec.amount !== undefined ? parseFloat(updatedRec.amount) : r.amount
+        };
+      }
+      return r;
+    });
+    this.setState({ recurring });
+    this.addNotification({
+      title: 'Recurring Updated',
+      message: `Updated recurring rule for ${updatedRec.name || id}.`,
+      type: 'info'
+    });
+  }
+
+  deleteRecurring(id) {
+    const target = (this.state.recurring || []).find(r => r.id === id);
+    const recurring = (this.state.recurring || []).filter(r => r.id !== id);
+    this.setState({ recurring });
+    if (target) {
+      this.addNotification({
+        title: 'Recurring Removed',
+        message: `Removed ${target.name} from subscription tracking.`,
+        type: 'warning'
+      });
+    }
+  }
+
+  toggleRecurringStatus(id) {
+    const recurring = (this.state.recurring || []).map(r => {
+      if (r.id === id) {
+        const nextStatus = r.status === 'active' ? 'paused' : 'active';
+        return { ...r, status: nextStatus };
+      }
+      return r;
+    });
+    const updated = recurring.find(r => r.id === id);
+    this.setState({ recurring });
+    if (updated) {
+      this.addNotification({
+        title: `Subscription ${updated.status === 'active' ? 'Resumed' : 'Paused'}`,
+        message: `${updated.name} schedule is now ${updated.status}.`,
+        type: 'info'
       });
     }
   }
@@ -263,24 +413,40 @@ class Store {
     return newGoal;
   }
 
-  contributeGoal(id, amount) {
+  contributeGoal(id, amount, accountId = null) {
+    const numericAmount = parseFloat(amount) || 0;
+    if (numericAmount <= 0) return;
+
+    // Deduct from selected or primary account
+    let sourceAccountName = 'Primary Checking';
+    const accounts = this.state.accounts.map(acc => {
+      const isTarget = accountId 
+        ? (acc.id === accountId || acc.name === accountId)
+        : (acc.isPrimary || acc.type === 'checking');
+      if (isTarget) {
+        sourceAccountName = acc.name;
+        return { ...acc, balance: Math.max(0, acc.balance - numericAmount) };
+      }
+      return acc;
+    });
+
     const goals = this.state.goals.map(g => {
       if (g.id === id) {
-        const newAmt = g.currentAmount + parseFloat(amount);
+        const newAmt = g.currentAmount + numericAmount;
         return { ...g, currentAmount: newAmt };
       }
       return g;
     });
 
     const targetGoal = goals.find(g => g.id === id);
-    this.setState({ goals });
+    this.setState({ goals, accounts });
     if (targetGoal) {
       const isComplete = targetGoal.currentAmount >= targetGoal.targetAmount;
       this.addNotification({
         title: isComplete ? 'Goal Milestone Achieved!' : 'Vault Contribution',
         message: isComplete 
           ? `Congratulations! You reached your target for ${targetGoal.title}!` 
-          : `Added $${amount} to ${targetGoal.title}. (${((targetGoal.currentAmount / targetGoal.targetAmount) * 100).toFixed(0)}% reached)`,
+          : `Contributed $${numericAmount.toFixed(2)} from ${sourceAccountName} to ${targetGoal.title}. (${((targetGoal.currentAmount / targetGoal.targetAmount) * 100).toFixed(0)}% reached)`,
         type: isComplete ? 'success' : 'info'
       });
     }
