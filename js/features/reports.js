@@ -21,7 +21,18 @@ export class ReportsFeature {
 
     const state = store.getState();
     const currency = state.settings.currency || 'USD';
-    const transactions = state.transactions || [];
+    const allTransactions = state.transactions || [];
+    const transactions = allTransactions.filter(tx => {
+      const d = tx.date || '';
+      if (this.reportPeriod === 'FY-2026-27') return d >= '2026-04-01' && d <= '2027-03-31';
+      if (this.reportPeriod === 'FY-2025-26') return d >= '2025-04-01' && d <= '2026-03-31';
+      if (this.reportPeriod === '2026-Q3') return d >= '2026-07-01' && d <= '2026-09-30';
+      if (this.reportPeriod === '2026-Q2') return d >= '2026-04-01' && d <= '2026-06-30';
+      if (this.reportPeriod === '2025-YTD') return d >= '2025-01-01' && d <= '2025-12-31';
+      return true;
+    });
+
+    const displayTxs = transactions.length > 0 ? transactions : allTransactions;
 
     let html = `
       <div class="card p-4">
@@ -36,7 +47,7 @@ export class ReportsFeature {
             </tr>
           </thead>
           <tbody>
-            ${transactions.slice(0, 5).map(tx => `
+            ${displayTxs.slice(0, 5).map(tx => `
               <tr>
                 <td>${tx.date}</td>
                 <td>${tx.description}</td>

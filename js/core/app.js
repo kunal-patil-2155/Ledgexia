@@ -84,12 +84,21 @@ class Application {
 
     // 5. Storage Stage
     await this.runAsyncStage('Storage', async () => {
+      const isInitialized = storage.getData('workspace_initialized');
       const persistedState = storage.getData(CONFIG.STORAGE_KEYS.APP_STATE);
-      if (persistedState && persistedState.transactions && persistedState.transactions.length > 0) {
-        store.setState(persistedState, false);
+      const savedPreferences = PreferencesManager.getPreferences();
+      if (isInitialized || persistedState) {
+        if (persistedState) {
+          const merged = {
+            ...persistedState,
+            settings: { ...(persistedState.settings || {}), ...savedPreferences }
+          };
+          store.setState(merged, false);
+        }
       } else {
         const demoData = await loadDemoData();
-        store.setState(demoData, true);
+        store.setState({ ...demoData, settings: { ...(demoData.settings || {}), ...savedPreferences } }, true);
+        storage.setData('workspace_initialized', true);
       }
     });
 

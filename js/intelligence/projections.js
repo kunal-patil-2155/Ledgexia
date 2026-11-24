@@ -22,8 +22,6 @@ export class CashflowProjections {
       else currentNetWorth += b;
     });
 
-    if (currentNetWorth === 0) currentNetWorth = 45000;
-
     // Monthly net average
     let totalIn = 0;
     let totalOut = 0;
@@ -33,8 +31,7 @@ export class CashflowProjections {
       if (t.type === 'expense') totalOut += amt;
     });
 
-    let avgMonthlySurplus = totalIn - totalOut;
-    if (avgMonthlySurplus <= 0) avgMonthlySurplus = 1450;
+    const avgMonthlySurplus = totalIn - totalOut;
 
     const milestones = [];
     let runningNetWorth = currentNetWorth;
@@ -47,8 +44,8 @@ export class CashflowProjections {
       milestones.push({
         month: m,
         dateString: futureDate.toLocaleString('default', { month: 'short', year: 'numeric' }),
-        projectedNetWorth: runningNetWorth,
-        cumulativeSavings: avgMonthlySurplus * m
+        projectedNetWorth: Math.round(runningNetWorth * 100) / 100,
+        cumulativeSavings: Math.round((avgMonthlySurplus * m) * 100) / 100
       });
     }
 
@@ -60,7 +57,15 @@ export class CashflowProjections {
       targetNetWorth: endMilestone.projectedNetWorth,
       cumulativeSavings: endMilestone.cumulativeSavings,
       monthlySurplusRate: avgMonthlySurplus,
-      milestones
+      milestones,
+      metadata: {
+        calculation: 'Deterministic linear forecast extrapolating historical net monthly cashflow',
+        supportingData: { currentNetWorth, totalIn, totalOut, avgMonthlySurplus, horizons: months },
+        timeWindow: `${months}-month forward projection`,
+        hasSufficientData: transactions.length >= 3,
+        assumptions: ['Cashflow velocity remains consistent over horizon', 'Investment returns and inflation excluded'],
+        limitations: transactions.length < 3 ? ['Projections based on sparse transaction data'] : []
+      }
     };
   }
 }

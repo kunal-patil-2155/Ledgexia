@@ -7,6 +7,10 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
+    "test": "node tests/server-security.mjs && node tests/integration.mjs && node tests/user-journey.mjs && node tests/financial-accounting.mjs && node tests/browser-runtime.mjs && node scripts/certify-interaction.mjs",
+    "test:accounting": "node tests/financial-accounting.mjs",
+    "test:browser": "node tests/browser-runtime.mjs",
+    "test:security": "node tests/server-security.mjs",
     "certify": "node scripts/certify-interaction.mjs",
     "verify-http": "node scripts/verify-http.mjs"
   },

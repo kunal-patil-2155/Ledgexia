@@ -48,18 +48,18 @@ export class SpendingPatternsAnalyzer {
       }
     });
 
-    const totalExpense = fixedSpend + discSpend || 1;
-    const fixedPct = Math.round((fixedSpend / totalExpense) * 100);
-    const discPct = 100 - fixedPct;
+    const totalExpense = fixedSpend + discSpend;
+    const fixedPct = totalExpense > 0 ? Math.round((fixedSpend / totalExpense) * 100) : 0;
+    const discPct = totalExpense > 0 ? 100 - fixedPct : 0;
 
     // Daily averages
-    const avgWeekday = weekdayCount > 0 ? weekdaySpend / 5 : 40;
-    const avgWeekend = weekendCount > 0 ? weekendSpend / 2 : 55;
-    const surgeRatio = avgWeekday > 0 ? ((avgWeekend - avgWeekday) / avgWeekday) * 100 : 20;
+    const avgWeekday = weekdayCount > 0 ? weekdaySpend / 5 : 0;
+    const avgWeekend = weekendCount > 0 ? weekendSpend / 2 : 0;
+    const surgeRatio = avgWeekday > 0 ? ((avgWeekend - avgWeekday) / avgWeekday) * 100 : 0;
 
     // Peak day
-    let peakDay = 'Saturday';
-    let maxDaySpend = -1;
+    let peakDay = 'None';
+    let maxDaySpend = 0;
     Object.entries(dayTotals).forEach(([day, sum]) => {
       if (sum > maxDaySpend) {
         maxDaySpend = sum;
@@ -69,7 +69,7 @@ export class SpendingPatternsAnalyzer {
 
     const recurring = state.recurring || [];
     const recurringMonthly = recurring.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    const recurringPct = Math.min(90, Math.round((recurringMonthly / (totalExpense || 1)) * 100)) || 35;
+    const recurringPct = totalExpense > 0 ? Math.min(100, Math.round((recurringMonthly / totalExpense) * 100)) : 0;
 
     return {
       fixedVsDiscretionary: {
@@ -82,7 +82,15 @@ export class SpendingPatternsAnalyzer {
       surgeFormatted: `${surgeRatio >= 0 ? '+' : ''}${Math.round(surgeRatio)}% vs Weekdays`,
       peakDay,
       recurringRatioPct: recurringPct,
-      recurringFormatted: `${recurringPct}% Automated`
+      recurringFormatted: `${recurringPct}% Automated`,
+      metadata: {
+        calculation: 'Deterministic distribution of fixed vs discretionary categories and weekend vs weekday volume',
+        supportingData: { fixedSpend, discSpend, weekdaySpend, weekendSpend, recurringMonthly, totalExpense },
+        timeWindow: 'Cleared expenses history',
+        hasSufficientData: expenses.length >= 3,
+        assumptions: ['Housing, Utilities, Subscriptions, Groceries classified as fixed baseline burn'],
+        limitations: expenses.length < 3 ? ['Limited expense transactions to establish day-of-week variance'] : []
+      }
     };
   }
 }

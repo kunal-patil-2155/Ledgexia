@@ -27,6 +27,14 @@ export class ActionDispatcher {
       const action = element.dataset.action;
       this.dispatch(action, element, event);
     });
+
+    document.addEventListener('change', (event) => {
+      const element = event.target.closest('[data-action]');
+      if (!element) return;
+
+      const action = element.dataset.action;
+      this.dispatch(action, element, event);
+    });
   }
 
   register(action, handler) {

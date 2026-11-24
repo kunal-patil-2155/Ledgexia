@@ -150,26 +150,66 @@ class Store {
     });
   }
 
+  // --- Ledger Calculation Helpers ---
+  isLiabilityAccount(account) {
+    if (!account) return false;
+    return account.type === 'credit' || account.type === 'loan' || account.isAsset === false;
+  }
+
+  calculateAccountDelta(account, txType, amount) {
+    const isLiability = this.isLiabilityAccount(account);
+    const amt = parseFloat(amount) || 0;
+
+    switch (txType) {
+      case 'income':
+        // For asset: increases cash (+). For liability (payment towards card): reduces debt (-).
+        return isLiability ? -amt : amt;
+      case 'expense':
+        // For asset: reduces cash (-). For liability (spending on credit): increases debt (+).
+        return isLiability ? amt : -amt;
+      case 'refund':
+        // For asset: refunds cash (+). For liability: credits card/reduces debt (-).
+        return isLiability ? -amt : amt;
+      default:
+        return 0;
+    }
+  }
+
   // --- Transactions Actions ---
   addTransaction(tx) {
     const newTx = {
-      id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: tx.id || `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       date: tx.date || new Date().toISOString().split('T')[0],
       description: tx.description || 'New Transaction',
       category: tx.category || 'General',
       type: tx.type || 'expense',
       amount: parseFloat(tx.amount) || 0,
       account: tx.account || 'Primary Checking',
+      accountId: tx.accountId || null,
+      destinationAccount: tx.destinationAccount || null,
+      destinationAccountId: tx.destinationAccountId || null,
       status: tx.status || 'cleared'
     };
 
     const transactions = [newTx, ...this.state.transactions];
     
-    // Update account balance
+    // Update account balances
     const accounts = this.state.accounts.map(acc => {
-      if (acc.name === newTx.account || acc.id === newTx.account) {
-        const delta = newTx.type === 'income' ? newTx.amount : -newTx.amount;
-        return { ...acc, balance: Math.max(0, acc.balance + delta) };
+      const isSource = (acc.id === newTx.accountId || acc.name === newTx.account || acc.id === newTx.account);
+      const isDest = (acc.id === newTx.destinationAccountId || acc.name === newTx.destinationAccount || acc.id === newTx.destinationAccount);
+
+      if (newTx.type === 'transfer') {
+        if (isSource) {
+          const delta = this.isLiabilityAccount(acc) ? newTx.amount : -newTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
+        }
+        if (isDest) {
+          const delta = this.isLiabilityAccount(acc) ? -newTx.amount : newTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
+        }
+      } else if (isSource) {
+        const delta = this.calculateAccountDelta(acc, newTx.type, newTx.amount);
+        return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
       }
       return acc;
     });
@@ -185,11 +225,63 @@ class Store {
   }
 
   editTransaction(id, updatedTx) {
-    const transactions = this.state.transactions.map(tx => tx.id === id ? { ...tx, ...updatedTx } : tx);
-    this.setState({ transactions });
+    const oldTx = this.state.transactions.find(tx => tx.id === id);
+    if (!oldTx) return;
+
+    // 1. Reverse oldTx effect on accounts
+    let accounts = this.state.accounts.map(acc => {
+      const isOldSource = (acc.id === oldTx.accountId || acc.name === oldTx.account || acc.id === oldTx.account);
+      const isOldDest = (acc.id === oldTx.destinationAccountId || acc.name === oldTx.destinationAccount || acc.id === oldTx.destinationAccount);
+
+      if (oldTx.type === 'transfer') {
+        if (isOldSource) {
+          const reverseDelta = this.isLiabilityAccount(acc) ? -oldTx.amount : oldTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
+        }
+        if (isOldDest) {
+          const reverseDelta = this.isLiabilityAccount(acc) ? oldTx.amount : -oldTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
+        }
+      } else if (isOldSource) {
+        const delta = this.calculateAccountDelta(acc, oldTx.type, oldTx.amount);
+        return { ...acc, balance: Math.round((acc.balance - delta) * 100) / 100 };
+      }
+      return acc;
+    });
+
+    // 2. Compute merged transaction
+    const mergedTx = {
+      ...oldTx,
+      ...updatedTx,
+      amount: updatedTx.amount !== undefined ? parseFloat(updatedTx.amount) : oldTx.amount
+    };
+
+    // 3. Apply mergedTx effect on accounts
+    accounts = accounts.map(acc => {
+      const isNewSource = (acc.id === mergedTx.accountId || acc.name === mergedTx.account || acc.id === mergedTx.account);
+      const isNewDest = (acc.id === mergedTx.destinationAccountId || acc.name === mergedTx.destinationAccount || acc.id === mergedTx.destinationAccount);
+
+      if (mergedTx.type === 'transfer') {
+        if (isNewSource) {
+          const delta = this.isLiabilityAccount(acc) ? mergedTx.amount : -mergedTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
+        }
+        if (isNewDest) {
+          const delta = this.isLiabilityAccount(acc) ? -mergedTx.amount : mergedTx.amount;
+          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
+        }
+      } else if (isNewSource) {
+        const delta = this.calculateAccountDelta(acc, mergedTx.type, mergedTx.amount);
+        return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
+      }
+      return acc;
+    });
+
+    const transactions = this.state.transactions.map(tx => tx.id === id ? mergedTx : tx);
+    this.setState({ transactions, accounts });
     this.addNotification({
       title: 'Transaction Updated',
-      message: `Updated record details for ${updatedTx.description || id}.`,
+      message: `Updated record details for ${mergedTx.description || id}.`,
       type: 'info'
     });
   }
@@ -202,10 +294,21 @@ class Store {
     let accounts = this.state.accounts;
     if (target) {
       accounts = this.state.accounts.map(acc => {
-        if (acc.name === target.account || acc.id === target.account || acc.id === target.accountId) {
-          // If deleted transaction was income, reduce balance. If expense, refund balance.
-          const reverseDelta = target.type === 'income' ? -target.amount : target.amount;
-          return { ...acc, balance: Math.max(0, acc.balance + reverseDelta) };
+        const isSource = (acc.id === target.accountId || acc.name === target.account || acc.id === target.account);
+        const isDest = (acc.id === target.destinationAccountId || acc.name === target.destinationAccount || acc.id === target.destinationAccount);
+
+        if (target.type === 'transfer') {
+          if (isSource) {
+            const reverseDelta = this.isLiabilityAccount(acc) ? -target.amount : target.amount;
+            return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
+          }
+          if (isDest) {
+            const reverseDelta = this.isLiabilityAccount(acc) ? target.amount : -target.amount;
+            return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
+          }
+        } else if (isSource) {
+          const delta = this.calculateAccountDelta(acc, target.type, target.amount);
+          return { ...acc, balance: Math.round((acc.balance - delta) * 100) / 100 };
         }
         return acc;
       });
@@ -425,7 +528,7 @@ class Store {
         : (acc.isPrimary || acc.type === 'checking');
       if (isTarget) {
         sourceAccountName = acc.name;
-        return { ...acc, balance: Math.max(0, acc.balance - numericAmount) };
+        return { ...acc, balance: Math.round((acc.balance - numericAmount) * 100) / 100 };
       }
       return acc;
     });

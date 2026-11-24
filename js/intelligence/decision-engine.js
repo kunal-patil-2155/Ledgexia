@@ -35,15 +35,11 @@ export class DecisionEngine {
       }
     });
 
-    if (monthlyIncome === 0) monthlyIncome = 5000;
-    if (monthlyExpense === 0) monthlyExpense = 3200;
-    if (diningSpend === 0) diningSpend = 650;
-
     const baselineMonthlySavings = monthlyIncome - monthlyExpense;
 
     // Apply adjustments
     const monthlyDiningSavings = diningSpend * (diningCutPct / 100);
-    const adjustedMonthlyExpense = Math.max(500, monthlyExpense - monthlyDiningSavings + newMonthlyDebt);
+    const adjustedMonthlyExpense = Math.max(0, monthlyExpense - monthlyDiningSavings + newMonthlyDebt);
     const adjustedMonthlyIncome = monthlyIncome + incomeIncrease;
     const adjustedMonthlySavings = adjustedMonthlyIncome - adjustedMonthlyExpense;
 
@@ -52,13 +48,12 @@ export class DecisionEngine {
     const threeYearDifference = monthlyDelta * 36;
 
     // Runway impact
-    let liquidCash = accounts.reduce((sum, a) => {
+    const liquidCash = accounts.reduce((sum, a) => {
       return (a.type === 'checking' || a.type === 'savings' || a.type === 'cash') ? sum + a.balance : sum;
     }, 0);
-    if (liquidCash === 0) liquidCash = 25000;
 
-    const baselineRunway = +(liquidCash / monthlyExpense).toFixed(1);
-    const simulatedRunway = +(liquidCash / adjustedMonthlyExpense).toFixed(1);
+    const baselineRunway = monthlyExpense > 0 ? +(liquidCash / monthlyExpense).toFixed(1) : (liquidCash > 0 ? 12.0 : 0.0);
+    const simulatedRunway = adjustedMonthlyExpense > 0 ? +(liquidCash / adjustedMonthlyExpense).toFixed(1) : (liquidCash > 0 ? 12.0 : 0.0);
 
     return {
       monthlyDelta,
@@ -71,7 +66,15 @@ export class DecisionEngine {
       runwayDelta: +(simulatedRunway - baselineRunway).toFixed(1),
       summaryText: annualDifference >= 0 
         ? `This scenario increases your annual wealth generation by $${annualDifference.toFixed(2)} with a runway of ${simulatedRunway} months.`
-        : `This scenario increases monthly obligation load, reducing annual wealth accumulation by $${Math.abs(annualDifference).toFixed(2)}.`
+        : `This scenario increases monthly obligation load, reducing annual wealth accumulation by $${Math.abs(annualDifference).toFixed(2)}.`,
+      metadata: {
+        calculation: 'Deterministic scenario simulation: Adjusts baseline income, dining spend cut, and recurring debt load',
+        supportingData: { monthlyIncome, monthlyExpense, diningSpend, liquidCash, diningCutPct, incomeIncrease, newMonthlyDebt },
+        timeWindow: '12-month and 36-month horizon extrapolation',
+        hasSufficientData: transactions.length >= 3,
+        assumptions: ['Scenario changes hold constant over 12-36 months', 'Non-dining expenses remain constant'],
+        limitations: transactions.length < 3 ? ['Baseline averages derived from limited transaction history'] : []
+      }
     };
   }
 }

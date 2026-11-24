@@ -140,25 +140,3 @@ export class Importer {
     }
   }
 }
-        if (confirmBtn) {
-          confirmBtn.addEventListener('click', () => {
-            parsedRecords.forEach(rec => store.addTransaction(rec));
-            Modal.closeCustom();
-            Toast.show({
-              type: 'success',
-              title: 'CSV Import Completed',
-              message: `Imported ${parsedRecords.length} transaction entries.`
-            });
-          });
-        }
-      });
-
-    } catch (err) {
-      Toast.show({
-        type: 'error',
-        title: 'CSV Import Failed',
-        message: err.message || 'Invalid CSV statement format.'
-      });
-    }
-  }
-}

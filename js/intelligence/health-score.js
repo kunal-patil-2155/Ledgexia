@@ -24,12 +24,6 @@ export class HealthScoreEngine {
       if (t.type === 'expense') expense += amt;
     });
 
-    // If transactions are sparse, fallback to positive base defaults
-    if (income === 0 && expense === 0) {
-      income = 5000;
-      expense = 3200;
-    }
-
     // 2. Savings Rate (30 pts max)
     const savingsRatio = income > 0 ? Math.max(0, (income - expense) / income) : 0;
     const savingsRate = +(savingsRatio * 100).toFixed(1);
@@ -56,19 +50,18 @@ export class HealthScoreEngine {
       }
     });
 
-    if (totalAssets === 0) totalAssets = 50000;
-    if (liquidCash === 0) liquidCash = 25000;
-
-    const monthlyBurn = expense > 0 ? expense : (recurring.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0) || 2500);
-    const runwayMonths = +(liquidCash / Math.max(monthlyBurn, 500)).toFixed(1);
+    const recurringBurn = recurring.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    const monthlyBurn = expense > 0 ? expense : recurringBurn;
+    const runwayMonths = monthlyBurn > 0 ? +(liquidCash / monthlyBurn).toFixed(1) : (liquidCash > 0 ? 12.0 : 0.0);
 
     let runwayScore = 0;
     if (runwayMonths >= 6) runwayScore = 25;
     else if (runwayMonths >= 3) runwayScore = 18;
     else if (runwayMonths >= 1.5) runwayScore = 12;
-    else runwayScore = 5;
+    else if (runwayMonths > 0) runwayScore = 5;
+    else runwayScore = 2;
 
-    const debtRatio = totalAssets > 0 ? +((totalLiabilities / totalAssets) * 100).toFixed(1) : 0;
+    const debtRatio = totalAssets > 0 ? +((totalLiabilities / totalAssets) * 100).toFixed(1) : (totalLiabilities > 0 ? 100.0 : 0.0);
     let debtScore = 0;
     if (debtRatio <= 5) debtScore = 25;
     else if (debtRatio <= 15) debtScore = 22;
@@ -145,7 +138,15 @@ export class HealthScoreEngine {
         debt: { score: debtScore, max: 25, value: `${debtRatio}%` },
         adherence: { score: adherenceScore, max: 20, value: `${adherenceRate}%` }
       },
-      recommendations
+      recommendations,
+      metadata: {
+        calculation: 'Deterministic multi-pillar wellness index (Savings 30%, Runway 25%, Debt 25%, Budget 20%)',
+        supportingData: { income, expense, totalAssets, totalLiabilities, liquidCash, recurringBurn },
+        timeWindow: 'Cumulative recorded ledger history',
+        hasSufficientData: transactions.length >= 3 && (income > 0 || expense > 0),
+        assumptions: ['Cleared ledger transactions represent actual cashflow', 'Resilience target is 6 months baseline burn'],
+        limitations: transactions.length < 3 ? ['Sparse transaction ledger; calculations reflect initial or zero-state conditions'] : []
+      }
     };
   }
 }

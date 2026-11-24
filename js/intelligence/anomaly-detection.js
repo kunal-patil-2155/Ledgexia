@@ -95,4 +95,16 @@ export class AnomalyDetector {
 
     return anomalies;
   }
+
+  static getMetadata(transactions = []) {
+    const expenses = (transactions || []).filter(t => t.type === 'expense');
+    return {
+      calculation: 'Two-stage statistical outlier detection (Z-score >= 2.0σ) and duplicate charge matching (<= 72 hours)',
+      sampleSize: expenses.length,
+      timeWindow: 'Historical ledger transactions',
+      hasSufficientData: expenses.length >= 3,
+      assumptions: ['Category expenditures follow normal distribution for sample sizes >= 3'],
+      limitations: expenses.length < 3 ? ['Sample size < 3 transactions; statistical variance cannot be computed reliably'] : []
+    };
+  }
 }

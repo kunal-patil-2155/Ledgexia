@@ -11,15 +11,16 @@ export class CurrencyUtil {
    */
   static format(amount, currencyCode = 'USD') {
     const numeric = typeof amount === 'number' ? amount : parseFloat(amount) || 0;
+    const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
     try {
-      return new Intl.NumberFormat('en-US', {
+      return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: currencyCode,
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       }).format(numeric);
     } catch {
-      return `$${numeric.toFixed(2)}`;
+      return currencyCode === 'INR' ? `₹${numeric.toFixed(2)}` : `$${numeric.toFixed(2)}`;
     }
   }
 
@@ -30,15 +31,16 @@ export class CurrencyUtil {
    */
   static formatCompact(amount, currencyCode = 'USD') {
     const numeric = typeof amount === 'number' ? amount : parseFloat(amount) || 0;
+    const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
     try {
-      return new Intl.NumberFormat('en-US', {
+      return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: currencyCode,
         notation: 'compact',
         compactDisplay: 'short'
       }).format(numeric);
     } catch {
-      return `$${numeric}`;
+      return currencyCode === 'INR' ? `₹${numeric}` : `$${numeric}`;
     }
   }
 }
