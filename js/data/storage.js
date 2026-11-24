@@ -1,10 +1,21 @@
 /**
  * Ledgexia Unified Storage Abstraction Engine
- * Implements IndexedDB-authoritative persistence with localStorage fallback & non-financial metadata caching.
+ * Implements IndexedDB-authoritative persistence with durable asynchronous transactions,
+ * deletion synchronization, discrete entity mutations, and non-financial cache management.
  */
 
 import { idbEngine, indexedDBWrapper } from './indexeddb.js';
 import { CONFIG } from '../core/config.js';
+
+function sanitizeForIDB(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  const clone = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (key === 'savePromise') continue;
+    clone[key] = value;
+  }
+  return clone;
+}
 
 export class StorageEngine {
   constructor() {
@@ -50,82 +61,118 @@ export class StorageEngine {
   }
 
   /**
-   * Persist data to storage layers.
-   * If saving app state, atomically persists individual entities into IndexedDB object stores.
+   * Synchronously set non-app-state keys or trigger asynchronous state persistence
    * @param {string} key 
    * @param {any} value 
-   * @returns {boolean}
+   * @returns {boolean|Promise<{success: boolean, error?: string}>}
    */
   setData(key, value) {
-    let localSuccess = false;
-    let localError = null;
+    if (key === CONFIG.STORAGE_KEYS.APP_STATE && typeof value === 'object' && value !== null) {
+      // Return awaitable persistence Promise for app state
+      return this.persistState(value);
+    }
 
-    // 1. Synchronously persist to localStorage
+    // Best-effort local storage persistence for non-financial preferences
+    let localSuccess = false;
     try {
-      const serialized = JSON.stringify(value);
-      localStorage.setItem(this.prefix + key, serialized);
+      localStorage.setItem(this.prefix + key, JSON.stringify(value));
       localSuccess = true;
     } catch (err) {
-      localError = err;
       console.warn(`[StorageEngine] localStorage write failed for "${key}":`, err.message);
     }
 
-    // 2. Authoritative or Shadow Persist to IndexedDB
     if (idbEngine.isAvailable()) {
-      if (key === CONFIG.STORAGE_KEYS.APP_STATE && typeof value === 'object' && value !== null) {
-        // Persist structured entities into discrete IndexedDB object stores
-        this.persistStateToIndexedDB(value).catch(err => {
-          console.warn('[StorageEngine] IndexedDB state persistence error:', err);
-        });
-      } else {
-        idbEngine.put('app_cache', { key, data: value }).catch(() => {});
-      }
+      idbEngine.put('app_cache', { key, data: value }).catch(() => {});
     }
 
-    // If both failed, report failure
-    if (!localSuccess && !this.isIDBAuthoritative) {
-      idbEngine.setHealth('FAILED', 'Persistence failed to all storage layers', localError);
-      return false;
-    }
-
-    return true;
+    return localSuccess;
   }
 
   /**
-   * Asynchronously persist structured state payload to discrete IndexedDB object stores
+   * Durably persist full application state payload to authoritative IndexedDB
+   * Includes deletion synchronization across all five primary stores.
    * @param {Object} statePayload 
+   * @returns {Promise<{ success: boolean, error?: string }>}
+   */
+  async persistState(statePayload) {
+    if (!idbEngine.isAvailable()) {
+      idbEngine.setHealth('FAILED', 'IndexedDB is unavailable');
+      return { success: false, error: 'IndexedDB is unavailable' };
+    }
+
+    try {
+      // 1. Authoritative persist to IndexedDB with deletion cleanup
+      const idbSuccess = await this.persistStateToIndexedDB(statePayload);
+      if (!idbSuccess) {
+        return { success: false, error: 'IndexedDB transaction aborted or failed' };
+      }
+
+      // 2. Best-effort update of localStorage bootstrap cache
+      try {
+        const serialized = JSON.stringify(statePayload);
+        localStorage.setItem(this.prefix + CONFIG.STORAGE_KEYS.APP_STATE, serialized);
+      } catch (lsErr) {
+        // localStorage quota full is non-fatal when IndexedDB is authoritative
+        console.warn('[StorageEngine] localStorage cache update failed (quota exceeded). IndexedDB is authoritative:', lsErr.message);
+      }
+
+      idbEngine.setHealth('HEALTHY', 'Authoritative state synchronized to IndexedDB');
+      return { success: true };
+    } catch (err) {
+      idbEngine.setHealth('DEGRADED', 'State persistence error', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Asynchronously synchronize structured state payload to discrete IndexedDB object stores.
+   * Uses cursor-based deletion reconciliation to guarantee deleted entities are physically removed.
+   * @param {Object} statePayload 
+   * @returns {Promise<boolean>}
    */
   async persistStateToIndexedDB(statePayload) {
     try {
       const db = await idbEngine.open();
-      const stores = ['transactions', 'accounts', 'budgets', 'goals', 'recurring'];
-      
+      const storeConfigs = [
+        { name: 'accounts', items: statePayload.accounts },
+        { name: 'transactions', items: statePayload.transactions },
+        { name: 'budgets', items: statePayload.budgets },
+        { name: 'goals', items: statePayload.goals },
+        { name: 'recurring', items: statePayload.recurring }
+      ];
+
+      const storesToLock = storeConfigs
+        .filter(c => Array.isArray(c.items))
+        .map(c => c.name);
+
+      if (storesToLock.length === 0) return true;
+
       return new Promise((resolve, reject) => {
-        const tx = db.transaction(stores, 'readwrite');
-        
-        if (Array.isArray(statePayload.accounts)) {
-          const accStore = tx.objectStore('accounts');
-          for (const a of statePayload.accounts) accStore.put(a);
-        }
+        const tx = db.transaction(storesToLock, 'readwrite');
 
-        if (Array.isArray(statePayload.transactions)) {
-          const txStore = tx.objectStore('transactions');
-          for (const t of statePayload.transactions) txStore.put(t);
-        }
+        for (const config of storeConfigs) {
+          if (!Array.isArray(config.items)) continue;
+          const store = tx.objectStore(config.name);
+          const activeIds = new Set(config.items.map(item => item && item.id).filter(Boolean));
 
-        if (Array.isArray(statePayload.budgets)) {
-          const bgtStore = tx.objectStore('budgets');
-          for (const b of statePayload.budgets) bgtStore.put(b);
-        }
+          // Reconcile deletions: remove any record currently in store whose ID is absent in active state
+          const cursorReq = store.openCursor();
+          cursorReq.onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (cursor) {
+              if (!activeIds.has(cursor.key)) {
+                cursor.delete();
+              }
+              cursor.continue();
+            }
+          };
 
-        if (Array.isArray(statePayload.goals)) {
-          const golStore = tx.objectStore('goals');
-          for (const g of statePayload.goals) golStore.put(g);
-        }
-
-        if (Array.isArray(statePayload.recurring)) {
-          const recStore = tx.objectStore('recurring');
-          for (const r of statePayload.recurring) recStore.put(r);
+          // Save active records
+          for (const item of config.items) {
+            if (item && item.id) {
+              store.put(sanitizeForIDB(item));
+            }
+          }
         }
 
         tx.oncomplete = () => {
@@ -148,44 +195,65 @@ export class StorageEngine {
   }
 
   /**
-   * Atomically persist a single financial mutation into IndexedDB
-   * @param {string} entityStore 'transactions' | 'accounts' | etc.
-   * @param {Object} record 
-   * @param {Array<{store: string, record: Object}>} relatedRecords 
+   * Execute a discrete, atomic financial mutation directly on IndexedDB.
+   * Avoids rewriting unaffected stores for single-record additions, edits, or removals.
+   * @param {string} primaryStore Name of primary store ('transactions', 'accounts', etc.)
+   * @param {Object|null} record New or updated record (or null for pure deletions)
+   * @param {Array<{store: string, record: Object}>} relatedRecords Related records to update
+   * @param {Array<{store: string, id: string}>} deletedRecords Entities to explicitly delete
    * @returns {Promise<{ success: boolean, error?: string }>}
    */
-  async persistFinancialMutation(entityStore, record, relatedRecords = []) {
+  async persistEntityMutation(primaryStore, record = null, relatedRecords = [], deletedRecords = []) {
     if (!idbEngine.isAvailable()) {
-      return { success: true, fallback: 'localstorage' };
+      return { success: false, error: 'IndexedDB is not available' };
     }
 
+    const storesToLock = Array.from(new Set([
+      primaryStore,
+      ...relatedRecords.map(r => r.store),
+      ...deletedRecords.map(d => d.store)
+    ]));
+
     try {
-      const storesToLock = Array.from(new Set([entityStore, ...relatedRecords.map(r => r.store)]));
       const db = await idbEngine.open();
 
       return new Promise((resolve) => {
         const tx = db.transaction(storesToLock, 'readwrite');
-        const primaryStore = tx.objectStore(entityStore);
-        primaryStore.put(record);
 
+        // 1. Process explicit deletions
+        for (const del of deletedRecords) {
+          const s = tx.objectStore(del.store);
+          s.delete(del.id);
+        }
+
+        // 2. Put primary record if present
+        if (record) {
+          const pStore = tx.objectStore(primaryStore);
+          pStore.put(sanitizeForIDB(record));
+        }
+
+        // 3. Put related records if present
         for (const rel of relatedRecords) {
-          const relStore = tx.objectStore(rel.store);
-          relStore.put(rel.record);
+          const rStore = tx.objectStore(rel.store);
+          rStore.put(sanitizeForIDB(rel.record));
         }
 
         tx.oncomplete = () => {
-          idbEngine.setHealth('HEALTHY', 'Financial mutation committed to IndexedDB');
+          console.log(`[StorageEngine] persistEntityMutation committed on ${primaryStore}:`, record && record.id);
+          idbEngine.setHealth('HEALTHY', `Atomic mutation committed on ${primaryStore}`);
           resolve({ success: true });
         };
 
         tx.onerror = () => {
           const err = tx.error || new Error('Transaction error');
-          idbEngine.setHealth('DEGRADED', `Mutation commit failed on ${entityStore}`, err);
+          console.warn(`[StorageEngine] persistEntityMutation error on ${primaryStore}:`, err);
+          idbEngine.setHealth('DEGRADED', `Mutation commit failed on ${primaryStore}`, err);
           resolve({ success: false, error: err.message });
         };
 
         tx.onabort = () => {
-          idbEngine.setHealth('DEGRADED', `Mutation transaction aborted on ${entityStore}`);
+          console.warn(`[StorageEngine] persistEntityMutation aborted on ${primaryStore}`);
+          idbEngine.setHealth('DEGRADED', `Mutation transaction aborted on ${primaryStore}`);
           resolve({ success: false, error: 'Transaction aborted' });
         };
       });
@@ -195,7 +263,43 @@ export class StorageEngine {
   }
 
   /**
-   * Remove single entry from storage
+   * Delete a single entity record directly from an object store
+   * @param {string} storeName 
+   * @param {string} id 
+   * @returns {Promise<{ success: boolean, error?: string }>}
+   */
+  async deleteEntity(storeName, id) {
+    if (!idbEngine.isAvailable()) {
+      return { success: false, error: 'IndexedDB is not available' };
+    }
+    try {
+      const success = await idbEngine.delete(storeName, id);
+      return { success };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Save a single entity record directly to an object store
+   * @param {string} storeName 
+   * @param {Object} record 
+   * @returns {Promise<{ success: boolean, error?: string }>}
+   */
+  async putEntity(storeName, record) {
+    if (!idbEngine.isAvailable()) {
+      return { success: false, error: 'IndexedDB is not available' };
+    }
+    try {
+      const success = await idbEngine.put(storeName, sanitizeForIDB(record));
+      return { success };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Remove single entry from localStorage
    * @param {string} key 
    */
   removeData(key) {

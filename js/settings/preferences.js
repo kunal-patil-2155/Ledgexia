@@ -23,7 +23,7 @@ export class PreferencesManager {
 
     store.setState({
       settings: updated
-    });
+    }, false);
 
     return updated;
   }
@@ -34,7 +34,7 @@ export class PreferencesManager {
     themeManager.applyTheme(defaults.theme);
     store.setState({
       settings: defaults
-    });
+    }, false);
     return defaults;
   }
 }

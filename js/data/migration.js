@@ -1,7 +1,7 @@
 /**
  * Ledgexia Zero-Loss IndexedDB Migration Engine
  * Safely migrates existing localStorage financial data into IndexedDB v2 object stores
- * with pre-migration snapshotting, relational verification, checksum validation, and atomic rollback.
+ * with pre-migration snapshotting, relational verification, checksum validation, orphan quarantine, and atomic rollback.
  */
 
 import { idbEngine } from './indexeddb.js';
@@ -44,7 +44,7 @@ export class MigrationEngine {
 
   /**
    * Execute the 5-stage zero-loss migration protocol
-   * @returns {Promise<{ success: boolean, count?: Object, error?: string }>}
+   * @returns {Promise<{ success: boolean, count?: Object, error?: string, quarantinedCount?: number }>}
    */
   async performMigration() {
     idbEngine.setHealth('MIGRATING', 'Starting zero-loss migration to IndexedDB');
@@ -55,7 +55,7 @@ export class MigrationEngine {
     if (!rawState) {
       idbEngine.setHealth('HEALTHY', 'Fresh workspace: No legacy data to migrate');
       await idbEngine.put('meta', { key: 'migration_status', value: 'COMPLETED', source: 'fresh' });
-      return { success: true, count: { transactions: 0, accounts: 0 } };
+      return { success: true, count: { transactions: 0, accounts: 0, budgets: 0, goals: 0, recurring: 0 } };
     }
 
     let sourceData;
@@ -66,12 +66,48 @@ export class MigrationEngine {
       return { success: false, error: `Corrupted source JSON: ${err.message}` };
     }
 
-    // 2. Pre-Migration Recoverable Snapshot (Never delete original data!)
+    // 2. Pre-Migration Verified Snapshot Preservation
+    // Migration must NOT proceed when its required independent recovery backup fails.
+    let backupVerified = false;
+    let backupLocation = 'localStorage';
+
     try {
       localStorage.setItem(this.backupKey, rawState);
-      localStorage.setItem('ledgexia_migration_timestamp', new Date().toISOString());
+      const verify = localStorage.getItem(this.backupKey);
+      if (verify && verify === rawState) {
+        localStorage.setItem('ledgexia_migration_timestamp', new Date().toISOString());
+        backupVerified = true;
+      }
     } catch (err) {
-      console.warn('[MigrationEngine] Pre-migration snapshot storage warning:', err);
+      console.warn('[MigrationEngine] localStorage backup failed (likely quota exceeded):', err.message);
+    }
+
+    // Safe alternative recovery strategy if localStorage quota prevented backup
+    if (!backupVerified) {
+      try {
+        await idbEngine.put('meta', {
+          key: 'pre_migration_backup',
+          rawState: rawState,
+          createdAt: new Date().toISOString(),
+          source: 'alternative_recovery_store'
+        });
+        const idbVerify = await idbEngine.get('meta', 'pre_migration_backup');
+        if (idbVerify && idbVerify.rawState === rawState) {
+          backupVerified = true;
+          backupLocation = 'indexeddb_meta';
+          console.log('[MigrationEngine] Verified pre-migration backup snapshot stored in IndexedDB meta store.');
+        }
+      } catch (idbErr) {
+        console.error('[MigrationEngine] Alternative IDB backup failed:', idbErr);
+      }
+    }
+
+    if (!backupVerified) {
+      idbEngine.setHealth('DEGRADED', 'Migration halted: unable to establish verified recovery backup');
+      return {
+        success: false,
+        error: 'Migration halted: independent recovery backup could not be verified'
+      };
     }
 
     const accounts = Array.isArray(sourceData.accounts) ? sourceData.accounts : [];
@@ -83,6 +119,15 @@ export class MigrationEngine {
     // 3. Staged Load into IndexedDB
     try {
       const db = await idbEngine.open();
+
+      // Clean any stale staging data from previous partial attempts to prevent duplicate records
+      await Promise.all([
+        idbEngine.clear('transactions'),
+        idbEngine.clear('accounts'),
+        idbEngine.clear('budgets'),
+        idbEngine.clear('goals'),
+        idbEngine.clear('recurring')
+      ]);
       
       await new Promise((resolve, reject) => {
         const tx = db.transaction(['transactions', 'accounts', 'budgets', 'goals', 'recurring', 'meta'], 'readwrite');
@@ -96,27 +141,27 @@ export class MigrationEngine {
 
         // Populate accounts
         for (const acc of accounts) {
-          accStore.put(acc);
+          if (acc && acc.id) accStore.put(acc);
         }
 
         // Populate transactions
         for (const t of transactions) {
-          txStore.put(t);
+          if (t && t.id) txStore.put(t);
         }
 
         // Populate budgets
         for (const b of budgets) {
-          bgtStore.put(b);
+          if (b && b.id) bgtStore.put(b);
         }
 
         // Populate goals
         for (const g of goals) {
-          golStore.put(g);
+          if (g && g.id) golStore.put(g);
         }
 
         // Populate recurring
         for (const r of recurring) {
-          recStore.put(r);
+          if (r && r.id) recStore.put(r);
         }
 
         // Set pending migration meta
@@ -124,9 +169,13 @@ export class MigrationEngine {
           key: 'migration_status',
           value: 'STAGED',
           startedAt: new Date().toISOString(),
+          backupLocation,
           expectedCounts: {
             accounts: accounts.length,
-            transactions: transactions.length
+            transactions: transactions.length,
+            budgets: budgets.length,
+            goals: goals.length,
+            recurring: recurring.length
           }
         });
 
@@ -135,19 +184,33 @@ export class MigrationEngine {
         tx.onabort = () => reject(new Error('IndexedDB migration transaction aborted'));
       });
 
-      // 4. Post-Migration Cryptographic & Balance Verification
-      const idbAccounts = await idbEngine.getAll('accounts');
-      const idbTransactions = await idbEngine.getAll('transactions');
+      // 4. Post-Migration Cryptographic & Relational Verification
+      const [idbAccounts, idbTransactions, idbBudgets, idbGoals, idbRecurring] = await Promise.all([
+        idbEngine.getAll('accounts'),
+        idbEngine.getAll('transactions'),
+        idbEngine.getAll('budgets'),
+        idbEngine.getAll('goals'),
+        idbEngine.getAll('recurring')
+      ]);
 
-      // Verify Record Counts
+      // Validate counts for EVERY migrated entity
       if (idbAccounts.length !== accounts.length) {
         throw new Error(`Account count mismatch: expected ${accounts.length}, got ${idbAccounts.length}`);
       }
       if (idbTransactions.length !== transactions.length) {
         throw new Error(`Transaction count mismatch: expected ${transactions.length}, got ${idbTransactions.length}`);
       }
+      if (idbBudgets.length !== budgets.length) {
+        throw new Error(`Budget count mismatch: expected ${budgets.length}, got ${idbBudgets.length}`);
+      }
+      if (idbGoals.length !== goals.length) {
+        throw new Error(`Goal count mismatch: expected ${goals.length}, got ${idbGoals.length}`);
+      }
+      if (idbRecurring.length !== recurring.length) {
+        throw new Error(`Recurring count mismatch: expected ${recurring.length}, got ${idbRecurring.length}`);
+      }
 
-      // Verify Financial Balance Checksum
+      // Validate Financial Balance Checksum
       const sourceBalanceSum = accounts.reduce((sum, a) => sum + (parseFloat(a.balance) || 0), 0);
       const idbBalanceSum = idbAccounts.reduce((sum, a) => sum + (parseFloat(a.balance) || 0), 0);
       const balanceDelta = Math.abs(sourceBalanceSum - idbBalanceSum);
@@ -156,23 +219,42 @@ export class MigrationEngine {
         throw new Error(`Balance checksum mismatch: source sum $${sourceBalanceSum.toFixed(2)} != IDB sum $${idbBalanceSum.toFixed(2)}`);
       }
 
-      // Verify Relational Foreign Key Integrity
+      // Validate Relational Foreign Key Integrity & Quarantine Orphans
       const accIdSet = new Set(idbAccounts.map(a => a.id));
+      const orphans = [];
       for (const t of idbTransactions) {
         if (t.accountId && !accIdSet.has(t.accountId)) {
-          console.warn(`[MigrationEngine] Transaction ${t.id} references non-existent account ${t.accountId}`);
+          orphans.push(t);
+        }
+      }
+
+      if (orphans.length > 0) {
+        console.warn(`[MigrationEngine] Quarantining ${orphans.length} orphan transactions referencing missing accounts.`);
+        await idbEngine.put('meta', {
+          key: 'quarantined_orphans',
+          records: orphans,
+          quarantinedAt: new Date().toISOString(),
+          count: orphans.length,
+          reason: 'Referenced accountId not found in accounts store'
+        });
+        // Remove orphans from active transactions store to protect ledger integrity
+        for (const orphan of orphans) {
+          await idbEngine.delete('transactions', orphan.id);
         }
       }
 
       // 5. Activation & Authoritative Promotion
+      const finalTxCount = idbTransactions.length - orphans.length;
       await idbEngine.put('meta', {
         key: 'migration_status',
         value: 'COMPLETED',
         completedAt: new Date().toISOString(),
         schemaVersion: 2,
+        backupLocation,
+        quarantinedCount: orphans.length,
         recordCounts: {
           accounts: accounts.length,
-          transactions: transactions.length,
+          transactions: finalTxCount,
           budgets: budgets.length,
           goals: goals.length,
           recurring: recurring.length
@@ -184,14 +266,18 @@ export class MigrationEngine {
         value: 'indexeddb'
       });
 
-      localStorage.setItem('ledgexia_authoritative_storage', 'indexeddb');
-      idbEngine.setHealth('HEALTHY', 'Migration completed successfully. IndexedDB is authoritative.');
+      try {
+        localStorage.setItem('ledgexia_authoritative_storage', 'indexeddb');
+      } catch {}
 
-      console.log(`[MigrationEngine] Successfully migrated ${transactions.length} transactions and ${accounts.length} accounts to IndexedDB.`);
+      idbEngine.setHealth('HEALTHY', 'Migration completed successfully. IndexedDB is authoritative.');
+      console.log(`[MigrationEngine] Successfully migrated ${finalTxCount} transactions and ${accounts.length} accounts to IndexedDB (${orphans.length} quarantined).`);
+
       return {
         success: true,
+        quarantinedCount: orphans.length,
         count: {
-          transactions: transactions.length,
+          transactions: finalTxCount,
           accounts: accounts.length,
           budgets: budgets.length,
           goals: goals.length,
@@ -201,13 +287,15 @@ export class MigrationEngine {
     } catch (err) {
       console.error('[MigrationEngine] Migration failed! Rolling back staging...', err);
 
-      // Automated Rollback: Clean staged IndexedDB data, leave localStorage completely intact
+      // Automated Rollback: Clean staged IndexedDB data, leave source completely intact
       try {
-        await idbEngine.clear('transactions');
-        await idbEngine.clear('accounts');
-        await idbEngine.clear('budgets');
-        await idbEngine.clear('goals');
-        await idbEngine.clear('recurring');
+        await Promise.all([
+          idbEngine.clear('transactions'),
+          idbEngine.clear('accounts'),
+          idbEngine.clear('budgets'),
+          idbEngine.clear('goals'),
+          idbEngine.clear('recurring')
+        ]);
         await idbEngine.put('meta', {
           key: 'migration_status',
           value: 'FAILED',
@@ -218,8 +306,10 @@ export class MigrationEngine {
         console.error('[MigrationEngine] Rollback cleanup error:', cleanupErr);
       }
 
-      idbEngine.setHealth('DEGRADED', `Migration aborted: ${err.message}. Retained localStorage.`, err);
-      localStorage.setItem('ledgexia_migration_error', err.message);
+      idbEngine.setHealth('DEGRADED', `Migration aborted: ${err.message}. Retained source data.`, err);
+      try {
+        localStorage.setItem('ledgexia_migration_error', err.message);
+      } catch {}
 
       return {
         success: false,
@@ -259,7 +349,6 @@ export class MigrationEngine {
         };
       }
 
-      // Otherwise return null to indicate fallback or demo seeding
       return null;
     } catch (err) {
       console.warn('[MigrationEngine] Failed to hydrate from IndexedDB:', err);

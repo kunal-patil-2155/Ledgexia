@@ -29,7 +29,7 @@ export class Router {
 
     store.setState({
       ui: { activeRoute }
-    });
+    }, false);
 
     this.highlightActiveNav(activeRoute);
     eventBus.emit('router:pageChanged', { pageFilename, activeRoute });
