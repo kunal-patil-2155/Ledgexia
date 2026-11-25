@@ -52,13 +52,20 @@ export class NotificationPopover {
       let badgeColor = 'badge-brand';
       if (item.type === 'success') badgeColor = 'badge-success';
       if (item.type === 'warning') badgeColor = 'badge-warning';
+      if (item.type === 'error') badgeColor = 'badge-danger';
+
+      const durability = item.durability || 'committed';
+      const durabilityClass = durability === 'committed'
+        ? 'badge-success'
+        : (durability === 'failed' ? 'badge-danger' : 'badge-warning');
 
       html += `
         <div class="p-3 bg-surface-elevated rounded-md border border-subtle flex justify-between items-start gap-3">
           <div class="flex-col gap-1">
             <div class="flex items-center gap-2">
               <div class="font-semibold text-sm text-primary">${FormatUtil.escapeHTML(item.title || 'System Notification')}</div>
-              <span class="badge ${badgeColor}">${item.type || 'info'}</span>
+              <span class="badge ${badgeColor}">${FormatUtil.escapeHTML(item.type || 'info')}</span>
+              <span class="badge ${durabilityClass}">${FormatUtil.escapeHTML(durability)}</span>
             </div>
             <div class="text-xs text-secondary mb-1">${FormatUtil.escapeHTML(item.message || '')}</div>
             <div class="text-xs text-muted">${FormatUtil.escapeHTML(item.timestamp || 'Just now')}</div>

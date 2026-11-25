@@ -3,7 +3,9 @@
 **Project**: Ledgexia Intelligence 2.0  
 **Scope**: Fault Tolerance, Error Recovery, Quota Resilience & Lifecycle Hardening  
 **Verification Method**: Automated Browser Testing in Real Google Chrome  
-**Status**: VERIFIED & CERTIFIED  
+**Status**: HISTORICAL (UPDATED IN FINAL REPAIR — See `docs/PHASE_A_PERSISTENCE_FAILURE_VERIFICATION.md`)  
+> [!NOTE]
+> **Accuracy Scope Note (2026-11-25)**: In `f6d67c7`, UI controllers did not await `savePromise` before closing modals or showing success toasts, `toggleRecurringStatus` and `editBudget` lacked rollback, and Scenarios 9–11 relied on `persistEntityMutation`/`idbEngine.put` mocks and prematurely restored `localStorage.setItem`. Those issues are resolved and verified via real `IDBTransaction.abort()` and `Storage.prototype.setItem` fault injection in [PHASE_A_PERSISTENCE_FAILURE_VERIFICATION.md](file:///C:/Users/Lenovo/.gemini/antigravity/scratch/ledgexia/docs/PHASE_A_PERSISTENCE_FAILURE_VERIFICATION.md).  
 
 ---
 

@@ -107,26 +107,46 @@ export class BudgetsFeature {
           <label class="form-label">Monthly Allocated Limit</label>
           <input type="number" step="10" id="bgt-limit" class="form-control" placeholder="1000" required>
         </div>
+        <div id="bgt-create-error" class="text-xs text-danger mb-3" style="display: none;"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
-          <button type="submit" class="btn btn-primary btn-sm">Create Budget</button>
+          <button type="submit" id="bgt-create-submit-btn" class="btn btn-primary btn-sm">Create Budget</button>
         </div>
       </form>
     `, (modalEl) => {
       const form = modalEl.querySelector('#create-budget-form');
+      const errEl = modalEl.querySelector('#bgt-create-error');
+      const submitBtn = modalEl.querySelector('#bgt-create-submit-btn');
       if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const category = modalEl.querySelector('#bgt-category').value;
           const limit = parseFloat(modalEl.querySelector('#bgt-limit').value);
 
-          store.addBudget({ category, limit });
-          Modal.closeCustom();
-          Toast.show({
-            type: 'success',
-            title: 'Budget Created',
-            message: `Set ${category} monthly limit to $${limit}.`
-          });
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) errEl.style.display = 'none';
+
+          const result = await store.addBudgetAsync({ category, limit });
+          if (result && result.success) {
+            Modal.closeCustom();
+            Toast.show({
+              type: 'success',
+              title: 'Budget Created',
+              message: `Committed ${category} monthly limit ($${limit}) to IndexedDB.`
+            });
+          } else {
+            if (submitBtn) submitBtn.disabled = false;
+            const errMsg = result?.error || 'Failed to save budget to IndexedDB.';
+            if (errEl) {
+              errEl.textContent = errMsg;
+              errEl.style.display = 'block';
+            }
+            Toast.show({
+              type: 'error',
+              title: 'Budget Save Failed',
+              message: errMsg
+            });
+          }
         });
       }
     });
@@ -142,24 +162,44 @@ export class BudgetsFeature {
           <label class="form-label">Monthly Allocated Limit</label>
           <input type="number" step="10" id="bgt-limit" class="form-control" value="${bgt.allocated || bgt.limit || 500}" required>
         </div>
+        <div id="bgt-edit-error" class="text-xs text-danger mb-3" style="display: none;"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
-          <button type="submit" class="btn btn-primary btn-sm">Update Limit</button>
+          <button type="submit" id="bgt-edit-submit-btn" class="btn btn-primary btn-sm">Update Limit</button>
         </div>
       </form>
     `, (modalEl) => {
       const form = modalEl.querySelector('#edit-budget-form');
+      const errEl = modalEl.querySelector('#bgt-edit-error');
+      const submitBtn = modalEl.querySelector('#bgt-edit-submit-btn');
       if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const limit = parseFloat(modalEl.querySelector('#bgt-limit').value);
-          store.editBudget(id, { limit, allocated: limit });
-          Modal.closeCustom();
-          Toast.show({
-            type: 'info',
-            title: 'Limit Updated',
-            message: `Updated limit for ${bgt.category} to $${limit}.`
-          });
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) errEl.style.display = 'none';
+
+          const result = await store.editBudgetAsync(id, { limit, allocated: limit });
+          if (result && result.success) {
+            Modal.closeCustom();
+            Toast.show({
+              type: 'info',
+              title: 'Limit Updated',
+              message: `Committed updated limit for ${bgt.category} ($${limit}) to IndexedDB.`
+            });
+          } else {
+            if (submitBtn) submitBtn.disabled = false;
+            const errMsg = result?.error || 'Failed to update budget in IndexedDB.';
+            if (errEl) {
+              errEl.textContent = errMsg;
+              errEl.style.display = 'block';
+            }
+            Toast.show({
+              type: 'error',
+              title: 'Budget Update Failed',
+              message: errMsg
+            });
+          }
         });
       }
     });

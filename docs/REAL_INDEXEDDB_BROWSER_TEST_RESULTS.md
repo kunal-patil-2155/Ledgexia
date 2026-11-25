@@ -5,7 +5,15 @@
 **Execution Environment**: Node.js v24.18.0 + Puppeteer Core + Native HTTP Server  
 **Timestamp**: 2026-11-24T17:10:00Z  
 **Result**: 58 / 58 Real Browser Assertions PASSED (0 Failed)  
-**Overall Status**: 100% CERTIFIED  
+**Overall Status**: HISTORICAL (PRE-FINAL-REPAIR) — Superseded by `docs/PHASE_A_FINAL_REPAIR_TEST_RESULTS.md`  
+> [!WARNING]
+> **Factual Corrections (2026-11-25)**: The independent acceptance audit (`docs/PHASE_A_FINAL_INDEPENDENT_ACCEPTANCE.md`) identified discrepancies in the `f6d67c7` edition of this document:
+> - Scenarios 2–8 originally called `store.*Async` in `page.evaluate()`, not UI interactions.
+> - Scenario 9 originally mocked `storage.persistEntityMutation` and checked in-memory state only.
+> - Scenario 10 originally restored `localStorage.setItem` before the unawaited `persistState()` reached `localStorage`, so `QuotaExceededError` did not actually trigger during `persistState()`, and the quoted `[StorageEngine] localStorage cache update failed...` telemetry line did not occur in `f6d67c7`.
+> - Telemetry snippets in Scenarios 2, 4, and 5 (`(deleted)`, `$2,450/$12,800`, and `Cannot Delete Account` console log) did not match actual `f6d67c7` runtime output.
+>
+> All 15 real-browser scenarios have since been rebuilt and re-executed against real UI interactions, real `IDBTransaction` aborts, and real `Storage.prototype.setItem` quota errors in [PHASE_A_FINAL_REPAIR_TEST_RESULTS.md](file:///C:/Users/Lenovo/.gemini/antigravity/scratch/ledgexia/docs/PHASE_A_FINAL_REPAIR_TEST_RESULTS.md).  
 
 ---
 

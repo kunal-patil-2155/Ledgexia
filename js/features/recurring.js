@@ -145,7 +145,7 @@ export class RecurringFeature {
     const form = document.getElementById('recurring-form');
     if (!form) return;
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('recurring-id')?.value;
       const name = document.getElementById('recurring-name')?.value.trim();
@@ -155,22 +155,36 @@ export class RecurringFeature {
       const nextDate = document.getElementById('recurring-next-date')?.value;
       const category = document.getElementById('recurring-category')?.value;
       const accountId = document.getElementById('recurring-account')?.value;
+      const submitBtn = document.getElementById('save-recurring-btn');
 
       if (!name) {
         Toast.show({ type: 'warning', title: 'Input Required', message: 'Please enter a name.' });
         return;
       }
 
-      if (id) {
-        store.editRecurring(id, { name, amount, type, frequency, nextDate, category, accountId });
-      } else {
-        store.addRecurring({ name, amount, type, frequency, nextDate, category, accountId });
-      }
+      if (submitBtn) submitBtn.disabled = true;
+      const result = id
+        ? await store.editRecurringAsync(id, { name, amount, type, frequency, nextDate, category, accountId })
+        : await store.addRecurringAsync({ name, amount, type, frequency, nextDate, category, accountId });
+      if (submitBtn) submitBtn.disabled = false;
 
-      form.reset();
-      const modal = document.getElementById('recurring-modal');
-      if (modal && typeof modal.close === 'function') {
-        modal.close();
+      if (result && result.success) {
+        form.reset();
+        const modal = document.getElementById('recurring-modal');
+        if (modal && typeof modal.close === 'function') {
+          modal.close();
+        }
+        Toast.show({
+          type: 'success',
+          title: id ? 'Obligation Updated' : 'Recurring Schedule Added',
+          message: `Committed "${name}" to IndexedDB.`
+        });
+      } else {
+        Toast.show({
+          type: 'error',
+          title: 'Save Failed',
+          message: result?.error || 'Failed to save recurring obligation to IndexedDB.'
+        });
       }
     });
   }

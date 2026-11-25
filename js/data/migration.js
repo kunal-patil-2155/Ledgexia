@@ -1,7 +1,8 @@
 /**
  * Ledgexia Zero-Loss IndexedDB Migration Engine
  * Safely migrates existing localStorage financial data into IndexedDB v2 object stores
- * with pre-migration snapshotting, relational verification, checksum validation, orphan quarantine, and atomic rollback.
+ * with pre-migration snapshotting, input/relational verification, checksum validation,
+ * orphan quarantine, atomic promotion, and rollback.
  */
 
 import { idbEngine } from './indexeddb.js';
@@ -15,27 +16,53 @@ export class MigrationEngine {
   }
 
   /**
-   * Determine if migration from localStorage to IndexedDB is required
+   * Determine if migration from localStorage to IndexedDB is required.
+   * Never marks an already-initialized IndexedDB database for overwrite by stale localStorage.
    * @returns {Promise<boolean>}
    */
   async isMigrationNeeded() {
     try {
       if (!idbEngine.isAvailable()) return false;
 
-      // Check if migration was already successfully recorded in IndexedDB meta store
-      const migrationMeta = await idbEngine.get('meta', 'migration_status');
+      const [migrationMeta, authMeta] = await Promise.all([
+        idbEngine.get('meta', 'migration_status'),
+        idbEngine.get('meta', 'authoritative_store')
+      ]);
+
       if (migrationMeta && migrationMeta.value === 'COMPLETED') {
         return false;
       }
 
-      // Check if legacy localStorage contains financial records
-      const raw = localStorage.getItem(this.primaryStateKey) || localStorage.getItem(CONFIG.STORAGE_KEYS.APP_STATE);
+      // Check whether IndexedDB already holds authoritative records
+      const [existingAccounts, existingTransactions] = await Promise.all([
+        idbEngine.getAll('accounts'),
+        idbEngine.getAll('transactions')
+      ]);
+
+      const hasExistingIDB = existingAccounts.length > 0 || existingTransactions.length > 0;
+      const lsAuthFlag = typeof localStorage !== 'undefined' &&
+        localStorage.getItem('ledgexia_authoritative_storage') === 'indexeddb';
+
+      if (hasExistingIDB && ((authMeta && authMeta.value === 'indexeddb') || lsAuthFlag)) {
+        return false;
+      }
+
+      // Check if legacy localStorage contains data
+      const raw = typeof localStorage !== 'undefined'
+        ? (localStorage.getItem(this.primaryStateKey) || localStorage.getItem(CONFIG.STORAGE_KEYS.APP_STATE))
+        : null;
       if (!raw) return false;
 
-      const parsed = JSON.parse(raw);
-      const hasData = (parsed.transactions && parsed.transactions.length > 0) ||
-                      (parsed.accounts && parsed.accounts.length > 0);
-      return Boolean(hasData);
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return false;
+        const hasData = (Array.isArray(parsed.transactions) && parsed.transactions.length > 0) ||
+                        (Array.isArray(parsed.accounts) && parsed.accounts.length > 0);
+        return Boolean(hasData);
+      } catch {
+        // Corrupted legacy payload: let performMigration() detect & report cleanly without mutating IDB
+        return !hasExistingIDB;
+      }
     } catch (err) {
       console.warn('[MigrationEngine] isMigrationNeeded check error:', err);
       return false;
@@ -43,19 +70,71 @@ export class MigrationEngine {
   }
 
   /**
-   * Execute the 5-stage zero-loss migration protocol
-   * @returns {Promise<{ success: boolean, count?: Object, error?: string, quarantinedCount?: number }>}
+   * Mark a freshly seeded IndexedDB workspace as initialized so ordinary reloads
+   * do not re-trigger migration from cached localStorage.
+   * @param {string} source
+   * @returns {Promise<boolean>}
+   */
+  async markInitialized(source = 'fresh_install') {
+    if (!idbEngine.isAvailable()) {
+      throw new Error('Cannot mark workspace initialized: IndexedDB unavailable');
+    }
+
+    await idbEngine.executeAtomicMutation(['meta'], (stores, tx) => {
+      const metaStore = stores.meta;
+      const r1 = metaStore.put({
+        key: 'migration_status',
+        value: 'COMPLETED',
+        source,
+        completedAt: new Date().toISOString(),
+        schemaVersion: 2
+      });
+      const r2 = metaStore.put({
+        key: 'authoritative_store',
+        value: 'indexeddb',
+        initializedAt: new Date().toISOString()
+      });
+      r1.onerror = () => { try { tx.abort(); } catch {} };
+      r2.onerror = () => { try { tx.abort(); } catch {} };
+    });
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ledgexia_authoritative_storage', 'indexeddb');
+      }
+    } catch {}
+
+    return true;
+  }
+
+  /**
+   * Execute the 5-stage zero-loss migration protocol.
+   * @returns {Promise<{ success: boolean, count?: Object, error?: string, quarantinedCount?: number, rolledBack?: boolean }>}
    */
   async performMigration() {
     idbEngine.setHealth('MIGRATING', 'Starting zero-loss migration to IndexedDB');
     console.log('[MigrationEngine] Starting zero-loss migration from localStorage to IndexedDB v2...');
 
-    // 1. Source State Extraction
-    const rawState = localStorage.getItem(this.primaryStateKey) || localStorage.getItem(CONFIG.STORAGE_KEYS.APP_STATE);
+    if (!idbEngine.isAvailable()) {
+      const err = new Error('IndexedDB is unavailable');
+      idbEngine.setHealth('FAILED', err.message, err);
+      return { success: false, error: err.message };
+    }
+
+    // 1. Source State Extraction & Validation
+    const rawState = typeof localStorage !== 'undefined'
+      ? (localStorage.getItem(this.primaryStateKey) || localStorage.getItem(CONFIG.STORAGE_KEYS.APP_STATE))
+      : null;
+
     if (!rawState) {
-      idbEngine.setHealth('HEALTHY', 'Fresh workspace: No legacy data to migrate');
-      await idbEngine.put('meta', { key: 'migration_status', value: 'COMPLETED', source: 'fresh' });
-      return { success: true, count: { transactions: 0, accounts: 0, budgets: 0, goals: 0, recurring: 0 } };
+      try {
+        await this.markInitialized('fresh');
+        idbEngine.setHealth('HEALTHY', 'Fresh workspace: No legacy data to migrate');
+        return { success: true, count: { transactions: 0, accounts: 0, budgets: 0, goals: 0, recurring: 0 } };
+      } catch (err) {
+        idbEngine.setHealth('DEGRADED', 'Failed to mark fresh workspace initialized', err);
+        return { success: false, error: err.message };
+      }
     }
 
     let sourceData;
@@ -66,8 +145,31 @@ export class MigrationEngine {
       return { success: false, error: `Corrupted source JSON: ${err.message}` };
     }
 
+    if (!sourceData || typeof sourceData !== 'object' || Array.isArray(sourceData)) {
+      const err = new Error('Corrupted source payload: root state must be a JSON object');
+      idbEngine.setHealth('DEGRADED', err.message, err);
+      return { success: false, error: err.message };
+    }
+
+    const collectionNames = ['accounts', 'transactions', 'budgets', 'goals', 'recurring'];
+    for (const name of collectionNames) {
+      if (sourceData[name] !== undefined && !Array.isArray(sourceData[name])) {
+        const err = new Error(`Corrupted source payload: "${name}" must be an array`);
+        idbEngine.setHealth('DEGRADED', err.message, err);
+        return { success: false, error: err.message };
+      }
+      if (Array.isArray(sourceData[name])) {
+        for (const item of sourceData[name]) {
+          if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim()) {
+            const err = new Error(`Corrupted record in "${name}": missing valid string id`);
+            idbEngine.setHealth('DEGRADED', err.message, err);
+            return { success: false, error: err.message };
+          }
+        }
+      }
+    }
+
     // 2. Pre-Migration Verified Snapshot Preservation
-    // Migration must NOT proceed when its required independent recovery backup fails.
     let backupVerified = false;
     let backupLocation = 'localStorage';
 
@@ -82,12 +184,11 @@ export class MigrationEngine {
       console.warn('[MigrationEngine] localStorage backup failed (likely quota exceeded):', err.message);
     }
 
-    // Safe alternative recovery strategy if localStorage quota prevented backup
     if (!backupVerified) {
       try {
         await idbEngine.put('meta', {
           key: 'pre_migration_backup',
-          rawState: rawState,
+          rawState,
           createdAt: new Date().toISOString(),
           source: 'alternative_recovery_store'
         });
@@ -116,75 +217,44 @@ export class MigrationEngine {
     const goals = Array.isArray(sourceData.goals) ? sourceData.goals : [];
     const recurring = Array.isArray(sourceData.recurring) ? sourceData.recurring : [];
 
-    // 3. Staged Load into IndexedDB
+    // 3. Staged Atomic Load into IndexedDB (clear + put inside one transaction)
     try {
-      const db = await idbEngine.open();
+      await idbEngine.executeAtomicMutation(
+        ['transactions', 'accounts', 'budgets', 'goals', 'recurring', 'meta'],
+        (stores, tx) => {
+          const failReq = (req) => {
+            req.onerror = () => { try { tx.abort(); } catch {} };
+          };
 
-      // Clean any stale staging data from previous partial attempts to prevent duplicate records
-      await Promise.all([
-        idbEngine.clear('transactions'),
-        idbEngine.clear('accounts'),
-        idbEngine.clear('budgets'),
-        idbEngine.clear('goals'),
-        idbEngine.clear('recurring')
-      ]);
-      
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(['transactions', 'accounts', 'budgets', 'goals', 'recurring', 'meta'], 'readwrite');
-        
-        const txStore = tx.objectStore('transactions');
-        const accStore = tx.objectStore('accounts');
-        const bgtStore = tx.objectStore('budgets');
-        const golStore = tx.objectStore('goals');
-        const recStore = tx.objectStore('recurring');
-        const metaStore = tx.objectStore('meta');
+          failReq(stores.transactions.clear());
+          failReq(stores.accounts.clear());
+          failReq(stores.budgets.clear());
+          failReq(stores.goals.clear());
+          failReq(stores.recurring.clear());
 
-        // Populate accounts
-        for (const acc of accounts) {
-          if (acc && acc.id) accStore.put(acc);
+          for (const acc of accounts) failReq(stores.accounts.put(acc));
+          for (const t of transactions) failReq(stores.transactions.put(t));
+          for (const b of budgets) failReq(stores.budgets.put(b));
+          for (const g of goals) failReq(stores.goals.put(g));
+          for (const r of recurring) failReq(stores.recurring.put(r));
+
+          failReq(stores.meta.put({
+            key: 'migration_status',
+            value: 'STAGED',
+            startedAt: new Date().toISOString(),
+            backupLocation,
+            expectedCounts: {
+              accounts: accounts.length,
+              transactions: transactions.length,
+              budgets: budgets.length,
+              goals: goals.length,
+              recurring: recurring.length
+            }
+          }));
         }
+      );
 
-        // Populate transactions
-        for (const t of transactions) {
-          if (t && t.id) txStore.put(t);
-        }
-
-        // Populate budgets
-        for (const b of budgets) {
-          if (b && b.id) bgtStore.put(b);
-        }
-
-        // Populate goals
-        for (const g of goals) {
-          if (g && g.id) golStore.put(g);
-        }
-
-        // Populate recurring
-        for (const r of recurring) {
-          if (r && r.id) recStore.put(r);
-        }
-
-        // Set pending migration meta
-        metaStore.put({
-          key: 'migration_status',
-          value: 'STAGED',
-          startedAt: new Date().toISOString(),
-          backupLocation,
-          expectedCounts: {
-            accounts: accounts.length,
-            transactions: transactions.length,
-            budgets: budgets.length,
-            goals: goals.length,
-            recurring: recurring.length
-          }
-        });
-
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(new Error('IndexedDB migration transaction aborted'));
-      });
-
-      // 4. Post-Migration Cryptographic & Relational Verification
+      // 4. Post-Migration Multi-Store Count & Checksum Verification
       const [idbAccounts, idbTransactions, idbBudgets, idbGoals, idbRecurring] = await Promise.all([
         idbEngine.getAll('accounts'),
         idbEngine.getAll('transactions'),
@@ -193,7 +263,6 @@ export class MigrationEngine {
         idbEngine.getAll('recurring')
       ]);
 
-      // Validate counts for EVERY migrated entity
       if (idbAccounts.length !== accounts.length) {
         throw new Error(`Account count mismatch: expected ${accounts.length}, got ${idbAccounts.length}`);
       }
@@ -210,61 +279,77 @@ export class MigrationEngine {
         throw new Error(`Recurring count mismatch: expected ${recurring.length}, got ${idbRecurring.length}`);
       }
 
-      // Validate Financial Balance Checksum
       const sourceBalanceSum = accounts.reduce((sum, a) => sum + (parseFloat(a.balance) || 0), 0);
       const idbBalanceSum = idbAccounts.reduce((sum, a) => sum + (parseFloat(a.balance) || 0), 0);
-      const balanceDelta = Math.abs(sourceBalanceSum - idbBalanceSum);
-
-      if (balanceDelta > 0.001) {
+      if (Math.abs(sourceBalanceSum - idbBalanceSum) > 0.001) {
         throw new Error(`Balance checksum mismatch: source sum $${sourceBalanceSum.toFixed(2)} != IDB sum $${idbBalanceSum.toFixed(2)}`);
       }
 
-      // Validate Relational Foreign Key Integrity & Quarantine Orphans
+      // Scan relational FK integrity (both source accountId and transfer destinationAccountId)
       const accIdSet = new Set(idbAccounts.map(a => a.id));
       const orphans = [];
       for (const t of idbTransactions) {
-        if (t.accountId && !accIdSet.has(t.accountId)) {
+        const badSource = Boolean(t.accountId && !accIdSet.has(t.accountId));
+        const badDest = Boolean(t.destinationAccountId && !accIdSet.has(t.destinationAccountId));
+        if (badSource || badDest) {
           orphans.push(t);
         }
       }
 
+      // 5. Atomic Orphan Quarantine & Activation Promotion
+      // Execute orphan deletion, quarantine logging, and COMPLETED status in one atomic transaction
+      const finalTxCount = idbTransactions.length - orphans.length;
       if (orphans.length > 0) {
         console.warn(`[MigrationEngine] Quarantining ${orphans.length} orphan transactions referencing missing accounts.`);
-        await idbEngine.put('meta', {
-          key: 'quarantined_orphans',
-          records: orphans,
-          quarantinedAt: new Date().toISOString(),
-          count: orphans.length,
-          reason: 'Referenced accountId not found in accounts store'
-        });
-        // Remove orphans from active transactions store to protect ledger integrity
-        for (const orphan of orphans) {
-          await idbEngine.delete('transactions', orphan.id);
-        }
       }
 
-      // 5. Activation & Authoritative Promotion
-      const finalTxCount = idbTransactions.length - orphans.length;
-      await idbEngine.put('meta', {
-        key: 'migration_status',
-        value: 'COMPLETED',
-        completedAt: new Date().toISOString(),
-        schemaVersion: 2,
-        backupLocation,
-        quarantinedCount: orphans.length,
-        recordCounts: {
-          accounts: accounts.length,
-          transactions: finalTxCount,
-          budgets: budgets.length,
-          goals: goals.length,
-          recurring: recurring.length
+      await idbEngine.executeAtomicMutation(['transactions', 'meta'], (stores, tx) => {
+        const failReq = (req) => {
+          req.onerror = () => { try { tx.abort(); } catch {} };
+        };
+
+        if (orphans.length > 0) {
+          failReq(stores.meta.put({
+            key: 'quarantined_orphans',
+            records: orphans,
+            quarantinedAt: new Date().toISOString(),
+            count: orphans.length,
+            reason: 'Referenced accountId or destinationAccountId not found in accounts store'
+          }));
+          for (const orphan of orphans) {
+            failReq(stores.transactions.delete(orphan.id));
+          }
         }
+
+        failReq(stores.meta.put({
+          key: 'migration_status',
+          value: 'COMPLETED',
+          completedAt: new Date().toISOString(),
+          schemaVersion: 2,
+          backupLocation,
+          quarantinedCount: orphans.length,
+          recordCounts: {
+            accounts: accounts.length,
+            transactions: finalTxCount,
+            budgets: budgets.length,
+            goals: goals.length,
+            recurring: recurring.length
+          }
+        }));
+
+        failReq(stores.meta.put({
+          key: 'authoritative_store',
+          value: 'indexeddb'
+        }));
       });
 
-      await idbEngine.put('meta', {
-        key: 'authoritative_store',
-        value: 'indexeddb'
-      });
+      // Verify post-quarantine count when orphans were removed
+      if (orphans.length > 0) {
+        const postQuarantineTxs = await idbEngine.getAll('transactions');
+        if (postQuarantineTxs.length !== finalTxCount) {
+          throw new Error(`Post-quarantine transaction count mismatch: expected ${finalTxCount}, got ${postQuarantineTxs.length}`);
+        }
+      }
 
       try {
         localStorage.setItem('ledgexia_authoritative_storage', 'indexeddb');
@@ -287,21 +372,24 @@ export class MigrationEngine {
     } catch (err) {
       console.error('[MigrationEngine] Migration failed! Rolling back staging...', err);
 
-      // Automated Rollback: Clean staged IndexedDB data, leave source completely intact
+      // Automated Rollback: Clean staged IndexedDB data, leave source & backup intact
       try {
-        await Promise.all([
-          idbEngine.clear('transactions'),
-          idbEngine.clear('accounts'),
-          idbEngine.clear('budgets'),
-          idbEngine.clear('goals'),
-          idbEngine.clear('recurring')
-        ]);
-        await idbEngine.put('meta', {
-          key: 'migration_status',
-          value: 'FAILED',
-          error: err.message,
-          failedAt: new Date().toISOString()
-        });
+        await idbEngine.executeAtomicMutation(
+          ['transactions', 'accounts', 'budgets', 'goals', 'recurring', 'meta'],
+          (stores) => {
+            stores.transactions.clear();
+            stores.accounts.clear();
+            stores.budgets.clear();
+            stores.goals.clear();
+            stores.recurring.clear();
+            stores.meta.put({
+              key: 'migration_status',
+              value: 'FAILED',
+              error: err.message,
+              failedAt: new Date().toISOString()
+            });
+          }
+        );
       } catch (cleanupErr) {
         console.error('[MigrationEngine] Rollback cleanup error:', cleanupErr);
       }
@@ -321,12 +409,12 @@ export class MigrationEngine {
 
   /**
    * Hydrate application state authoritatively from IndexedDB
-   * @returns {Promise<Object>} Complete state payload
+   * @returns {Promise<Object|null>} Complete state payload
    */
   async hydrateState() {
     try {
       if (!idbEngine.isAvailable()) {
-        throw new Error('IndexedDB not available');
+        return null;
       }
 
       const [accounts, transactions, budgets, goals, recurring] = await Promise.all([
@@ -337,7 +425,6 @@ export class MigrationEngine {
         idbEngine.getAll('recurring')
       ]);
 
-      // If IndexedDB has records, use them as authoritative
       if (accounts.length > 0 || transactions.length > 0) {
         return {
           accounts,

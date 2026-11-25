@@ -1,8 +1,8 @@
 /**
  * Ledgexia Central Application State Management Engine
  * Single Source of Truth for Reactive State and Telemetry.
- * Upgraded to durable asynchronous persistence contract with optimistic UI,
- * rollback on failure, discrete entity mutations, and relational integrity.
+ * Implements durable asynchronous persistence contract with optimistic UI,
+ * unified failure rollback, discrete entity mutations, and relational integrity.
  */
 
 import { CONFIG } from './config.js';
@@ -75,6 +75,7 @@ export class Store {
     this.listeners = new Set();
     this.pendingPersistence = null;
     this.persistenceStatus = 'SAVED'; // 'SAVED' | 'PENDING' | 'ERROR'
+    this._mutationSeq = 0;
   }
 
   /**
@@ -107,12 +108,13 @@ export class Store {
   /**
    * Update partial state with optimistic UI render, followed by durable persistence.
    * If persistence fails, automatically rolls back in-memory state and notifies subscribers.
-   * @param {Object} partialState 
-   * @param {boolean} persist 
-   * @returns {Promise<{success: boolean, error?: string}>}
+   * @param {Object} partialState
+   * @param {boolean} persist
+   * @returns {Promise<{success: boolean, state?: Object, error?: string}>}
    */
   setState(partialState, persist = true) {
     const prevState = { ...this.state };
+    const seq = ++this._mutationSeq;
     this.state = {
       ...this.state,
       ...partialState,
@@ -121,7 +123,6 @@ export class Store {
       settings: { ...this.state.settings, ...(partialState.settings || {}) }
     };
 
-    // Synchronous optimistic UI update
     this.notify();
 
     if (!persist) {
@@ -135,17 +136,30 @@ export class Store {
         if (result && result.success !== false) {
           this.persistenceStatus = 'SAVED';
           return { success: true, state: this.state };
-        } else {
-          // Persistence failed: rollback optimistic UI state
-          this.state = prevState;
-          this.persistenceStatus = 'ERROR';
-          this.notify();
-          return { success: false, error: result?.error || 'Database write failed' };
         }
-      } catch (err) {
-        this.state = prevState;
+        const errMsg = result?.error || 'Database write failed';
+        if (this._mutationSeq === seq) {
+          this.state = prevState;
+        }
         this.persistenceStatus = 'ERROR';
-        this.notify();
+        this.addNotification({
+          title: 'Persistence Failed',
+          message: `Workspace update could NOT be saved to the database: ${errMsg}. Reverted.`,
+          type: 'error',
+          durability: 'failed'
+        });
+        return { success: false, error: errMsg };
+      } catch (err) {
+        if (this._mutationSeq === seq) {
+          this.state = prevState;
+        }
+        this.persistenceStatus = 'ERROR';
+        this.addNotification({
+          title: 'Persistence Failed',
+          message: `Workspace write error: ${err.message}. Reverted.`,
+          type: 'error',
+          durability: 'failed'
+        });
         return { success: false, error: err.message };
       }
     })();
@@ -171,17 +185,11 @@ export class Store {
     return storage.getPersistenceHealth();
   }
 
-  /**
-   * Subscribe listener callback to state updates
-   */
   subscribe(listener) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * Notify all subscriber callbacks
-   */
   notify() {
     if (typeof window !== 'undefined' && window.__LEDGEXIA_DEBUG__) {
       console.log(`[Ledgexia Runtime]\nSTATE MUTATION: Store notified ${this.listeners.size} subscribers.\nDOM UPDATE: Reacting to state change...`);
@@ -194,6 +202,79 @@ export class Store {
         console.error('[Ledgexia Store] Subscriber notification error:', err);
       }
     });
+  }
+
+  // --- Shared Durable Mutation Executor ---
+  _executeDurableMutation({
+    prevState,
+    pendingTitle,
+    pendingMessage,
+    committedTitle,
+    committedMessage,
+    committedType = 'success',
+    failureMessage,
+    resultKey,
+    resultRecord,
+    rollbackUpdater,
+    persistCall
+  }) {
+    const seq = ++this._mutationSeq;
+    this.persistenceStatus = 'PENDING';
+
+    // Pending telemetry entry (becomes 'committed' only after IDB transaction completes)
+    const notif = this.addNotification({
+      title: pendingTitle,
+      message: pendingMessage,
+      type: 'info',
+      durability: 'pending'
+    });
+
+    const handleFailure = (errMsg) => {
+      if (this._mutationSeq === seq) {
+        this.state = prevState;
+      } else if (typeof rollbackUpdater === 'function') {
+        this.state = rollbackUpdater(this.state);
+      } else {
+        this.state = prevState;
+      }
+      this.persistenceStatus = 'ERROR';
+      if (notif) {
+        notif.durability = 'failed';
+        notif.type = 'error';
+        notif.title = 'Persistence Failed';
+      }
+      this.addNotification({
+        title: 'Persistence Failed',
+        message: `${failureMessage} (${errMsg}). Reverted in-memory state.`,
+        type: 'error',
+        durability: 'failed'
+      });
+      return { success: false, error: errMsg };
+    };
+
+    const savePromise = Promise.resolve()
+      .then(() => persistCall())
+      .then((res) => {
+        if (res && res.success !== false) {
+          this.persistenceStatus = 'SAVED';
+          if (notif) {
+            notif.durability = 'committed';
+            notif.title = committedTitle;
+            notif.message = committedMessage;
+            notif.type = committedType;
+          }
+          this.notify();
+          storage.syncLocalCache(this.state);
+          return resultKey
+            ? { success: true, [resultKey]: resultRecord }
+            : { success: true };
+        }
+        return handleFailure(res?.error || 'Database write failed');
+      })
+      .catch((err) => handleFailure(err?.message || 'Database write error'));
+
+    this.pendingPersistence = savePromise;
+    return savePromise;
   }
 
   // --- Ledger Calculation Helpers ---
@@ -218,6 +299,28 @@ export class Store {
     }
   }
 
+  _applyTransactionToAccounts(accounts, tx, direction = 1) {
+    return accounts.map(acc => {
+      const isSource = (acc.id === tx.accountId || acc.name === tx.account || acc.id === tx.account);
+      const isDest = (acc.id === tx.destinationAccountId || acc.name === tx.destinationAccount || acc.id === tx.destinationAccount);
+
+      if (tx.type === 'transfer') {
+        if (isSource) {
+          const base = this.isLiabilityAccount(acc) ? tx.amount : -tx.amount;
+          return { ...acc, balance: Math.round((acc.balance + base * direction) * 100) / 100 };
+        }
+        if (isDest) {
+          const base = this.isLiabilityAccount(acc) ? -tx.amount : tx.amount;
+          return { ...acc, balance: Math.round((acc.balance + base * direction) * 100) / 100 };
+        }
+      } else if (isSource) {
+        const delta = this.calculateAccountDelta(acc, tx.type, tx.amount);
+        return { ...acc, balance: Math.round((acc.balance + delta * direction) * 100) / 100 };
+      }
+      return acc;
+    });
+  }
+
   // --- Transactions Actions ---
   addTransaction(tx) {
     const newTx = {
@@ -236,81 +339,37 @@ export class Store {
 
     const prevState = { ...this.state };
     const transactions = [newTx, ...this.state.transactions];
-    
-    // Update account balances
-    const accounts = this.state.accounts.map(acc => {
-      const isSource = (acc.id === newTx.accountId || acc.name === newTx.account || acc.id === newTx.account);
-      const isDest = (acc.id === newTx.destinationAccountId || acc.name === newTx.destinationAccount || acc.id === newTx.destinationAccount);
-
-      if (newTx.type === 'transfer') {
-        if (isSource) {
-          const delta = this.isLiabilityAccount(acc) ? newTx.amount : -newTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-        }
-        if (isDest) {
-          const delta = this.isLiabilityAccount(acc) ? -newTx.amount : newTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-        }
-      } else if (isSource) {
-        const delta = this.calculateAccountDelta(acc, newTx.type, newTx.amount);
-        return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-      }
-      return acc;
-    });
+    const accounts = this._applyTransactionToAccounts(this.state.accounts, newTx, 1);
 
     this.state = { ...this.state, transactions, accounts };
-    this.persistenceStatus = 'PENDING';
 
-    // Synchronous optimistic notification with durability state
-    const notif = this.addNotification({
-      title: 'Transaction Added',
-      message: `Recorded ${newTx.type}: ${newTx.description} ($${newTx.amount.toFixed(2)})`,
-      type: 'info',
-      durability: 'pending'
-    });
-
-    // Discrete atomic mutation: put newTx to transactions store, and update affected account(s)
     const affectedAccounts = accounts.filter(acc => {
       const oldAcc = prevState.accounts.find(oa => oa.id === acc.id);
       return !oldAcc || oldAcc.balance !== acc.balance;
     });
 
-    const savePromise = storage.persistEntityMutation(
-      'transactions',
-      newTx,
-      affectedAccounts.map(a => ({ store: 'accounts', record: a }))
-    ).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, transaction: newTx };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Transaction "${newTx.description}" could NOT be saved to the database. Reverted in-memory state.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database write failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Transaction write error: ${err.message}. Reverted in-memory state.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Saving Transaction...',
+      pendingMessage: `Recording ${newTx.type}: ${newTx.description} ($${newTx.amount.toFixed(2)})`,
+      committedTitle: 'Transaction Saved',
+      committedMessage: `Committed ${newTx.type}: ${newTx.description} ($${newTx.amount.toFixed(2)})`,
+      committedType: 'success',
+      failureMessage: `Transaction "${newTx.description}" could NOT be saved to the database`,
+      resultKey: 'transaction',
+      resultRecord: newTx,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        transactions: cur.transactions.filter(t => t.id !== newTx.id),
+        accounts: this._applyTransactionToAccounts(cur.accounts, newTx, -1)
+      }),
+      persistCall: () => storage.persistEntityMutation(
+        'transactions',
+        newTx,
+        affectedAccounts.map(a => ({ store: 'accounts', record: a }))
+      )
     });
 
-    this.pendingPersistence = savePromise;
     newTx.savePromise = savePromise;
     return newTx;
   }
@@ -321,121 +380,137 @@ export class Store {
     return { ...newTx, ...saveRes };
   }
 
-  editTransaction(id, updatedTx) {
-    const oldTx = this.state.transactions.find(tx => tx.id === id);
-    if (!oldTx) return false;
+  /**
+   * Atomically persist a batch of imported transactions in one IndexedDB transaction.
+   * @param {Array<Object>} rawRecords
+   * @returns {Promise<{success: boolean, count?: number, transactions?: Array, error?: string}>}
+   */
+  async importTransactionsBatchAsync(rawRecords) {
+    if (!Array.isArray(rawRecords) || rawRecords.length === 0) {
+      return { success: false, error: 'No records provided for import' };
+    }
 
     const prevState = { ...this.state };
+    const newTxs = rawRecords.map((tx, idx) => ({
+      id: tx.id || `tx_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+      date: tx.date || new Date().toISOString().split('T')[0],
+      description: tx.description || 'Imported Entry',
+      category: tx.category || 'General',
+      type: tx.type || 'expense',
+      amount: parseFloat(tx.amount) || 0,
+      account: tx.account || 'Primary Checking',
+      accountId: tx.accountId || null,
+      destinationAccount: tx.destinationAccount || null,
+      destinationAccountId: tx.destinationAccountId || null,
+      status: tx.status || 'cleared'
+    }));
 
-    // 1. Reverse oldTx effect on accounts
-    let accounts = this.state.accounts.map(acc => {
-      const isOldSource = (acc.id === oldTx.accountId || acc.name === oldTx.account || acc.id === oldTx.account);
-      const isOldDest = (acc.id === oldTx.destinationAccountId || acc.name === oldTx.destinationAccount || acc.id === oldTx.destinationAccount);
+    let accounts = this.state.accounts;
+    for (const tx of newTxs) {
+      accounts = this._applyTransactionToAccounts(accounts, tx, 1);
+    }
 
-      if (oldTx.type === 'transfer') {
-        if (isOldSource) {
-          const reverseDelta = this.isLiabilityAccount(acc) ? -oldTx.amount : oldTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
-        }
-        if (isOldDest) {
-          const reverseDelta = this.isLiabilityAccount(acc) ? oldTx.amount : -oldTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
-        }
-      } else if (isOldSource) {
-        const delta = this.calculateAccountDelta(acc, oldTx.type, oldTx.amount);
-        return { ...acc, balance: Math.round((acc.balance - delta) * 100) / 100 };
-      }
-      return acc;
-    });
-
-    // 2. Compute merged transaction
-    const mergedTx = {
-      ...oldTx,
-      ...updatedTx,
-      amount: updatedTx.amount !== undefined ? parseFloat(updatedTx.amount) : oldTx.amount
-    };
-
-    // 3. Apply mergedTx effect on accounts
-    accounts = accounts.map(acc => {
-      const isNewSource = (acc.id === mergedTx.accountId || acc.name === mergedTx.account || acc.id === mergedTx.account);
-      const isNewDest = (acc.id === mergedTx.destinationAccountId || acc.name === mergedTx.destinationAccount || acc.id === mergedTx.destinationAccount);
-
-      if (mergedTx.type === 'transfer') {
-        if (isNewSource) {
-          const delta = this.isLiabilityAccount(acc) ? mergedTx.amount : -mergedTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-        }
-        if (isNewDest) {
-          const delta = this.isLiabilityAccount(acc) ? -mergedTx.amount : mergedTx.amount;
-          return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-        }
-      } else if (isNewSource) {
-        const delta = this.calculateAccountDelta(acc, mergedTx.type, mergedTx.amount);
-        return { ...acc, balance: Math.round((acc.balance + delta) * 100) / 100 };
-      }
-      return acc;
-    });
-
-    const transactions = this.state.transactions.map(tx => tx.id === id ? mergedTx : tx);
+    const transactions = [...newTxs, ...this.state.transactions];
     this.state = { ...this.state, transactions, accounts };
-    this.persistenceStatus = 'PENDING';
-
-    const notif = this.addNotification({
-      title: 'Transaction Updated',
-      message: `Updated record details for ${mergedTx.description || id}.`,
-      type: 'info',
-      durability: 'pending'
-    });
 
     const affectedAccounts = accounts.filter(acc => {
       const oldAcc = prevState.accounts.find(oa => oa.id === acc.id);
       return !oldAcc || oldAcc.balance !== acc.balance;
     });
 
-    const savePromise = storage.persistEntityMutation(
-      'transactions',
-      mergedTx,
-      affectedAccounts.map(a => ({ store: 'accounts', record: a }))
-    ).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, transaction: mergedTx };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Your update for ${mergedTx.description || id} could NOT be saved to the database. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database write failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Update error: ${err.message}. Reverted.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
+    const newIds = new Set(newTxs.map(t => t.id));
+    const saveRes = await this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Importing Transactions...',
+      pendingMessage: `Persisting ${newTxs.length} imported transactions...`,
+      committedTitle: 'CSV Import Committed',
+      committedMessage: `Committed ${newTxs.length} transactions to IndexedDB.`,
+      committedType: 'success',
+      failureMessage: `Import of ${newTxs.length} transactions could NOT be saved`,
+      resultKey: 'transactions',
+      resultRecord: newTxs,
+      rollbackUpdater: (cur) => {
+        let revertedAccs = cur.accounts;
+        for (const tx of newTxs) {
+          revertedAccs = this._applyTransactionToAccounts(revertedAccs, tx, -1);
+        }
+        return {
+          ...cur,
+          transactions: cur.transactions.filter(t => !newIds.has(t.id)),
+          accounts: revertedAccs
+        };
+      },
+      persistCall: () => storage.persistEntityMutation(
+        'transactions',
+        newTxs,
+        affectedAccounts.map(a => ({ store: 'accounts', record: a }))
+      )
     });
 
-    this.pendingPersistence = savePromise;
+    return {
+      ...saveRes,
+      count: saveRes.success ? newTxs.length : 0
+    };
+  }
+
+  editTransaction(id, updatedTx) {
+    const oldTx = this.state.transactions.find(tx => tx.id === id);
+    if (!oldTx) return false;
+
+    const prevState = { ...this.state };
+
+    let accounts = this._applyTransactionToAccounts(this.state.accounts, oldTx, -1);
+    const mergedTx = {
+      ...oldTx,
+      ...updatedTx,
+      amount: updatedTx.amount !== undefined ? parseFloat(updatedTx.amount) : oldTx.amount
+    };
+    accounts = this._applyTransactionToAccounts(accounts, mergedTx, 1);
+
+    const transactions = this.state.transactions.map(tx => tx.id === id ? mergedTx : tx);
+    this.state = { ...this.state, transactions, accounts };
+
+    const affectedAccounts = accounts.filter(acc => {
+      const oldAcc = prevState.accounts.find(oa => oa.id === acc.id);
+      return !oldAcc || oldAcc.balance !== acc.balance;
+    });
+
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Transaction...',
+      pendingMessage: `Updating record details for ${mergedTx.description || id}.`,
+      committedTitle: 'Transaction Updated',
+      committedMessage: `Committed changes for ${mergedTx.description || id}.`,
+      committedType: 'info',
+      failureMessage: `Update for "${mergedTx.description || id}" could NOT be saved`,
+      resultKey: 'transaction',
+      resultRecord: mergedTx,
+      rollbackUpdater: (cur) => {
+        const curTx = cur.transactions.find(t => t.id === id);
+        let revertedAccs = curTx ? this._applyTransactionToAccounts(cur.accounts, curTx, -1) : cur.accounts;
+        revertedAccs = this._applyTransactionToAccounts(revertedAccs, oldTx, 1);
+        return {
+          ...cur,
+          transactions: cur.transactions.map(t => t.id === id ? oldTx : t),
+          accounts: revertedAccs
+        };
+      },
+      persistCall: () => storage.persistEntityMutation(
+        'transactions',
+        mergedTx,
+        affectedAccounts.map(a => ({ store: 'accounts', record: a }))
+      )
+    });
+
     mergedTx.savePromise = savePromise;
     return mergedTx;
   }
 
   async editTransactionAsync(id, updatedTx) {
     const res = this.editTransaction(id, updatedTx);
-    const saveRes = res && res.savePromise ? await res.savePromise : null;
-    return { ...(res || {}), ...(saveRes || {}) };
+    if (!res) return { success: false, error: 'Transaction not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   deleteTransaction(id) {
@@ -444,88 +519,44 @@ export class Store {
 
     const prevState = { ...this.state };
     const transactions = this.state.transactions.filter(tx => tx.id !== id);
-    
-    // Balance reconciliation: reverse the transaction's effect on account
-    let accounts = this.state.accounts.map(acc => {
-      const isSource = (acc.id === target.accountId || acc.name === target.account || acc.id === target.account);
-      const isDest = (acc.id === target.destinationAccountId || acc.name === target.destinationAccount || acc.id === target.destinationAccount);
-
-      if (target.type === 'transfer') {
-        if (isSource) {
-          const reverseDelta = this.isLiabilityAccount(acc) ? -target.amount : target.amount;
-          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
-        }
-        if (isDest) {
-          const reverseDelta = this.isLiabilityAccount(acc) ? target.amount : -target.amount;
-          return { ...acc, balance: Math.round((acc.balance + reverseDelta) * 100) / 100 };
-        }
-      } else if (isSource) {
-        const delta = this.calculateAccountDelta(acc, target.type, target.amount);
-        return { ...acc, balance: Math.round((acc.balance - delta) * 100) / 100 };
-      }
-      return acc;
-    });
+    const accounts = this._applyTransactionToAccounts(this.state.accounts, target, -1);
 
     this.state = { ...this.state, transactions, accounts };
-    this.persistenceStatus = 'PENDING';
-
-    const notif = this.addNotification({
-      title: 'Transaction Removed',
-      message: `Removed ${target.description} from ledger and adjusted account balance.`,
-      type: 'warning',
-      durability: 'pending'
-    });
 
     const affectedAccounts = accounts.filter(acc => {
       const oldAcc = prevState.accounts.find(oa => oa.id === acc.id);
       return !oldAcc || oldAcc.balance !== acc.balance;
     });
 
-    // Discrete atomic mutation: delete tx from transactions store, and update modified account(s)
-    const savePromise = storage.persistEntityMutation(
-      'transactions',
-      null,
-      affectedAccounts.map(a => ({ store: 'accounts', record: a })),
-      [{ store: 'transactions', id }]
-    ).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Removal of transaction could NOT be saved to the database. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database delete failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Removal error: ${err.message}. Reverted.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Removing Transaction...',
+      pendingMessage: `Removing ${target.description} from ledger...`,
+      committedTitle: 'Transaction Removed',
+      committedMessage: `Removed ${target.description} from ledger and adjusted account balance.`,
+      committedType: 'warning',
+      failureMessage: `Removal of transaction "${target.description}" could NOT be saved`,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        transactions: [target, ...cur.transactions],
+        accounts: this._applyTransactionToAccounts(cur.accounts, target, 1)
+      }),
+      persistCall: () => storage.persistEntityMutation(
+        'transactions',
+        null,
+        affectedAccounts.map(a => ({ store: 'accounts', record: a })),
+        [{ store: 'transactions', id }]
+      )
     });
 
-    this.pendingPersistence = savePromise;
     return { id, description: target.description, savePromise };
   }
 
   async deleteTransactionAsync(id) {
     const res = this.deleteTransaction(id);
-    const saveRes = res && res.savePromise ? await res.savePromise : null;
-    return { ...(res || {}), ...(saveRes || {}) };
+    if (!res) return { success: false, error: 'Transaction not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   // --- Accounts Actions ---
@@ -543,55 +574,32 @@ export class Store {
     const prevState = { ...this.state };
     const accounts = [...this.state.accounts, newAcc];
     this.state = { ...this.state, accounts };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Account Connected',
-      message: `Connected ${newAcc.name} (${newAcc.type}) with balance of $${newAcc.balance.toFixed(2)}.`,
-      type: 'success',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Connecting Account...',
+      pendingMessage: `Saving ${newAcc.name} (${newAcc.type})...`,
+      committedTitle: 'Account Connected',
+      committedMessage: `Connected ${newAcc.name} (${newAcc.type}) with balance of $${newAcc.balance.toFixed(2)}.`,
+      committedType: 'success',
+      failureMessage: `Account connection for "${newAcc.name}" could NOT be saved`,
+      resultKey: 'account',
+      resultRecord: newAcc,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        accounts: cur.accounts.filter(a => a.id !== newAcc.id)
+      }),
+      persistCall: () => storage.persistEntityMutation('accounts', newAcc)
     });
 
-    const savePromise = storage.persistEntityMutation('accounts', newAcc).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, account: newAcc };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Account connection for ${newAcc.name} could NOT be saved to the database. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database write failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Account write error: ${err.message}. Reverted.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
-    });
-
-    this.pendingPersistence = savePromise;
     newAcc.savePromise = savePromise;
     return newAcc;
   }
 
   async addAccountAsync(acc) {
     const res = this.addAccount(acc);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   editAccount(id, updatedAcc) {
@@ -607,74 +615,54 @@ export class Store {
 
     const accounts = this.state.accounts.map(acc => acc.id === id ? updated : acc);
     this.state = { ...this.state, accounts };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Account Updated',
-      message: `Updated account details for ${updated.name || id}.`,
-      type: 'info',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Account...',
+      pendingMessage: `Updating account details for ${updated.name || id}...`,
+      committedTitle: 'Account Updated',
+      committedMessage: `Committed updates for ${updated.name || id}.`,
+      committedType: 'info',
+      failureMessage: `Account update for "${updated.name || id}" could NOT be saved`,
+      resultKey: 'account',
+      resultRecord: updated,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        accounts: cur.accounts.map(a => a.id === id ? oldAcc : a)
+      }),
+      persistCall: () => storage.persistEntityMutation('accounts', updated)
     });
 
-    const savePromise = storage.persistEntityMutation('accounts', updated).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, account: updated };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Account update for ${updated.name || id} could NOT be saved to the database. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database write failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Account update error: ${err.message}. Reverted.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
-    });
-
-    this.pendingPersistence = savePromise;
     updated.savePromise = savePromise;
     return updated;
   }
 
   async editAccountAsync(id, updatedAcc) {
     const res = this.editAccount(id, updatedAcc);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Account not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   deleteAccount(id) {
     const target = this.state.accounts.find(a => a.id === id);
     if (!target) return false;
 
-    // Relational Integrity: safely reject deletion if transactions reference this account
-    const dependentTx = (this.state.transactions || []).find(tx => 
-      tx.accountId === id || 
-      tx.destinationAccountId === id || 
-      tx.account === target.name || 
+    const dependentTx = (this.state.transactions || []).find(tx =>
+      tx.accountId === id ||
+      tx.destinationAccountId === id ||
+      tx.account === target.name ||
       tx.destinationAccount === target.name
     );
 
-    if (dependentTx) {
+    const dependentRec = (this.state.recurring || []).find(r => r.accountId === id);
+
+    if (dependentTx || dependentRec) {
       this.addNotification({
         title: 'Cannot Delete Account',
-        message: `Account "${target.name}" cannot be deleted because it has active transactions associated with it. Reassign or delete those transactions first.`,
-        type: 'error'
+        message: `Account "${target.name}" cannot be deleted because it has active ${dependentTx ? 'transactions' : 'recurring obligations'} associated with it. Reassign or delete them first.`,
+        type: 'error',
+        durability: 'committed'
       });
       return false;
     }
@@ -682,54 +670,35 @@ export class Store {
     const prevState = { ...this.state };
     const accounts = this.state.accounts.filter(a => a.id !== id);
     this.state = { ...this.state, accounts };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Account Disconnected',
-      message: `Removed ${target.name} from portfolio.`,
-      type: 'warning',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Disconnecting Account...',
+      pendingMessage: `Removing ${target.name} from portfolio...`,
+      committedTitle: 'Account Disconnected',
+      committedMessage: `Removed ${target.name} from portfolio.`,
+      committedType: 'warning',
+      failureMessage: `Account deletion for "${target.name}" could NOT be saved`,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        accounts: [...cur.accounts, target]
+      }),
+      persistCall: () => storage.deleteEntity('accounts', id)
     });
 
-    const savePromise = storage.deleteEntity('accounts', id).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Account deletion for ${target.name} could NOT be saved to the database. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error || 'Database delete failed' };
-      }
-    }).catch(err => {
-      this.state = prevState;
-      this.persistenceStatus = 'ERROR';
-      if (notif) notif.durability = 'failed';
-      this.notify();
-      this.addNotification({
-        title: 'Persistence Failed',
-        message: `Account deletion error: ${err.message}. Reverted.`,
-        type: 'error'
-      });
-      return { success: false, error: err.message };
-    });
-
-    this.pendingPersistence = savePromise;
     return { id, name: target.name, savePromise };
   }
 
   async deleteAccountAsync(id) {
     const res = this.deleteAccount(id);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) {
+      return {
+        success: false,
+        error: 'Account not found or has dependent transactions/recurring obligations'
+      };
+    }
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   // --- Recurring Actions ---
@@ -749,97 +718,74 @@ export class Store {
     const prevState = { ...this.state };
     const recurring = [...(this.state.recurring || []), newRec];
     this.state = { ...this.state, recurring };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Recurring Schedule Added',
-      message: `Created ${newRec.frequency} obligation "${newRec.name}" ($${newRec.amount.toFixed(2)}).`,
-      type: 'success',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Saving Recurring Schedule...',
+      pendingMessage: `Saving ${newRec.frequency} obligation "${newRec.name}"...`,
+      committedTitle: 'Recurring Schedule Added',
+      committedMessage: `Created ${newRec.frequency} obligation "${newRec.name}" ($${newRec.amount.toFixed(2)}).`,
+      committedType: 'success',
+      failureMessage: `Failed to save recurring obligation "${newRec.name}"`,
+      resultKey: 'recurring',
+      resultRecord: newRec,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        recurring: (cur.recurring || []).filter(r => r.id !== newRec.id)
+      }),
+      persistCall: () => storage.persistEntityMutation('recurring', newRec)
     });
 
-    const savePromise = storage.persistEntityMutation('recurring', newRec).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, recurring: newRec };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        this.addNotification({
-          title: 'Persistence Failed',
-          message: `Failed to save recurring obligation. Reverted.`,
-          type: 'error'
-        });
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     newRec.savePromise = savePromise;
     return newRec;
   }
 
   async addRecurringAsync(rec) {
     const res = this.addRecurring(rec);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   editRecurring(id, updatedRec) {
+    const oldRec = (this.state.recurring || []).find(r => r.id === id);
+    if (!oldRec) return false;
+
     const prevState = { ...this.state };
-    let updated = null;
-    const recurring = (this.state.recurring || []).map(r => {
-      if (r.id === id) {
-        updated = {
-          ...r,
-          ...updatedRec,
-          amount: updatedRec.amount !== undefined ? parseFloat(updatedRec.amount) : r.amount
-        };
-        return updated;
-      }
-      return r;
-    });
+    const updated = {
+      ...oldRec,
+      ...updatedRec,
+      amount: updatedRec.amount !== undefined ? parseFloat(updatedRec.amount) : oldRec.amount
+    };
 
-    if (!updated) return false;
-
+    const recurring = (this.state.recurring || []).map(r => r.id === id ? updated : r);
     this.state = { ...this.state, recurring };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Recurring Updated',
-      message: `Updated recurring rule for ${updated.name || id}.`,
-      type: 'info',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Recurring Rule...',
+      pendingMessage: `Updating recurring rule for ${updated.name || id}...`,
+      committedTitle: 'Recurring Updated',
+      committedMessage: `Committed updates for ${updated.name || id}.`,
+      committedType: 'info',
+      failureMessage: `Failed to update recurring rule "${updated.name || id}"`,
+      resultKey: 'recurring',
+      resultRecord: updated,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        recurring: (cur.recurring || []).map(r => r.id === id ? oldRec : r)
+      }),
+      persistCall: () => storage.persistEntityMutation('recurring', updated)
     });
 
-    const savePromise = storage.persistEntityMutation('recurring', updated).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, recurring: updated };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     updated.savePromise = savePromise;
     return updated;
   }
 
   async editRecurringAsync(id, updatedRec) {
     const res = this.editRecurring(id, updatedRec);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Recurring obligation not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   deleteRecurring(id) {
@@ -849,81 +795,69 @@ export class Store {
     const prevState = { ...this.state };
     const recurring = (this.state.recurring || []).filter(r => r.id !== id);
     this.state = { ...this.state, recurring };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Recurring Removed',
-      message: `Removed ${target.name} from subscription tracking.`,
-      type: 'warning',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Removing Recurring Rule...',
+      pendingMessage: `Removing ${target.name}...`,
+      committedTitle: 'Recurring Removed',
+      committedMessage: `Removed ${target.name} from subscription tracking.`,
+      committedType: 'warning',
+      failureMessage: `Failed to remove recurring rule "${target.name}"`,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        recurring: [...(cur.recurring || []), target]
+      }),
+      persistCall: () => storage.deleteEntity('recurring', id)
     });
 
-    const savePromise = storage.deleteEntity('recurring', id).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     return { id, name: target.name, savePromise };
   }
 
   async deleteRecurringAsync(id) {
     const res = this.deleteRecurring(id);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Recurring obligation not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   toggleRecurringStatus(id) {
-    let updated = null;
-    const recurring = (this.state.recurring || []).map(r => {
-      if (r.id === id) {
-        const nextStatus = r.status === 'active' ? 'paused' : 'active';
-        updated = { ...r, status: nextStatus };
-        return updated;
-      }
-      return r;
-    });
+    const oldRec = (this.state.recurring || []).find(r => r.id === id);
+    if (!oldRec) return false;
 
-    if (!updated) return false;
+    const prevState = { ...this.state };
+    const nextStatus = oldRec.status === 'active' ? 'paused' : 'active';
+    const updated = { ...oldRec, status: nextStatus };
 
+    const recurring = (this.state.recurring || []).map(r => r.id === id ? updated : r);
     this.state = { ...this.state, recurring };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: `Subscription ${updated.status === 'active' ? 'Resumed' : 'Paused'}`,
-      message: `${updated.name} schedule is now ${updated.status}.`,
-      type: 'info',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Subscription Status...',
+      pendingMessage: `Setting ${updated.name} to ${updated.status}...`,
+      committedTitle: `Subscription ${updated.status === 'active' ? 'Resumed' : 'Paused'}`,
+      committedMessage: `${updated.name} schedule is now ${updated.status}.`,
+      committedType: 'info',
+      failureMessage: `Failed to change status for "${updated.name}"`,
+      resultKey: 'recurring',
+      resultRecord: updated,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        recurring: (cur.recurring || []).map(r => r.id === id ? oldRec : r)
+      }),
+      persistCall: () => storage.persistEntityMutation('recurring', updated)
     });
 
-    const savePromise = storage.persistEntityMutation('recurring', updated).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, recurring: updated };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     updated.savePromise = savePromise;
     return updated;
   }
 
   async toggleRecurringStatusAsync(id) {
     const res = this.toggleRecurringStatus(id);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Recurring obligation not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   // --- Budgets Actions ---
@@ -940,82 +874,69 @@ export class Store {
     const prevState = { ...this.state };
     const budgets = [...this.state.budgets, newBudget];
     this.state = { ...this.state, budgets };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Budget Created',
-      message: `Created budget limit of $${newBudget.limit} for ${newBudget.category}.`,
-      type: 'success',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Saving Budget...',
+      pendingMessage: `Creating budget limit of $${newBudget.limit} for ${newBudget.category}...`,
+      committedTitle: 'Budget Created',
+      committedMessage: `Created budget limit of $${newBudget.limit} for ${newBudget.category}.`,
+      committedType: 'success',
+      failureMessage: `Failed to save budget "${newBudget.category}"`,
+      resultKey: 'budget',
+      resultRecord: newBudget,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        budgets: cur.budgets.filter(b => b.id !== newBudget.id)
+      }),
+      persistCall: () => storage.persistEntityMutation('budgets', newBudget)
     });
 
-    const savePromise = storage.persistEntityMutation('budgets', newBudget).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, budget: newBudget };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     newBudget.savePromise = savePromise;
     return newBudget;
   }
 
   async addBudgetAsync(budget) {
     const res = this.addBudget(budget);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   editBudget(id, updatedBudget) {
+    const oldBudget = this.state.budgets.find(bgt => bgt.id === id);
+    if (!oldBudget) return false;
+
     const prevState = { ...this.state };
-    let updated = null;
-    const budgets = this.state.budgets.map(bgt => {
-      if (bgt.id === id) {
-        updated = { ...bgt, ...updatedBudget };
-        return updated;
-      }
-      return bgt;
-    });
-
-    if (!updated) return false;
-
+    const updated = { ...oldBudget, ...updatedBudget };
+    const budgets = this.state.budgets.map(bgt => bgt.id === id ? updated : bgt);
     this.state = { ...this.state, budgets };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Budget Updated',
-      message: `Updated limit for ${updated.category || 'Category'}.`,
-      type: 'info',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Budget...',
+      pendingMessage: `Updating limit for ${updated.category || 'Category'}...`,
+      committedTitle: 'Budget Updated',
+      committedMessage: `Committed updated limit for ${updated.category || 'Category'}.`,
+      committedType: 'info',
+      failureMessage: `Failed to update budget "${updated.category || id}"`,
+      resultKey: 'budget',
+      resultRecord: updated,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        budgets: cur.budgets.map(b => b.id === id ? oldBudget : b)
+      }),
+      persistCall: () => storage.persistEntityMutation('budgets', updated)
     });
 
-    const savePromise = storage.persistEntityMutation('budgets', updated).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, budget: updated };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     updated.savePromise = savePromise;
     return updated;
   }
 
   async editBudgetAsync(id, updatedBudget) {
     const res = this.editBudget(id, updatedBudget);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Budget not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   deleteBudget(id) {
@@ -1025,38 +946,30 @@ export class Store {
     const prevState = { ...this.state };
     const budgets = this.state.budgets.filter(b => b.id !== id);
     this.state = { ...this.state, budgets };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Budget Deleted',
-      message: `Removed ${target.category} budget limit.`,
-      type: 'warning',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Deleting Budget...',
+      pendingMessage: `Removing ${target.category} budget limit...`,
+      committedTitle: 'Budget Deleted',
+      committedMessage: `Removed ${target.category} budget limit.`,
+      committedType: 'warning',
+      failureMessage: `Failed to delete budget "${target.category}"`,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        budgets: [...cur.budgets, target]
+      }),
+      persistCall: () => storage.deleteEntity('budgets', id)
     });
 
-    const savePromise = storage.deleteEntity('budgets', id).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     return { id, category: target.category, savePromise };
   }
 
   async deleteBudgetAsync(id) {
     const res = this.deleteBudget(id);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Budget not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   // --- Goals Actions ---
@@ -1074,166 +987,141 @@ export class Store {
     const prevState = { ...this.state };
     const goals = [...this.state.goals, newGoal];
     this.state = { ...this.state, goals };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Savings Goal Vault Created',
-      message: `Created goal "${newGoal.title}" with target $${newGoal.targetAmount}.`,
-      type: 'success',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Saving Goal Vault...',
+      pendingMessage: `Creating goal "${newGoal.title}"...`,
+      committedTitle: 'Savings Goal Vault Created',
+      committedMessage: `Created goal "${newGoal.title}" with target $${newGoal.targetAmount}.`,
+      committedType: 'success',
+      failureMessage: `Failed to save goal "${newGoal.title}"`,
+      resultKey: 'goal',
+      resultRecord: newGoal,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        goals: cur.goals.filter(g => g.id !== newGoal.id)
+      }),
+      persistCall: () => storage.persistEntityMutation('goals', newGoal)
     });
 
-    const savePromise = storage.persistEntityMutation('goals', newGoal).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, goal: newGoal };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     newGoal.savePromise = savePromise;
     return newGoal;
   }
 
   async addGoalAsync(goal) {
     const res = this.addGoal(goal);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   editGoal(id, updatedGoal) {
+    const oldGoal = (this.state.goals || []).find(g => g.id === id);
+    if (!oldGoal) return false;
+
     const prevState = { ...this.state };
-    let updated = null;
-    const goals = (this.state.goals || []).map(g => {
-      if (g.id === id) {
-        updated = {
-          ...g,
-          ...updatedGoal,
-          targetAmount: updatedGoal.targetAmount !== undefined ? parseFloat(updatedGoal.targetAmount) : g.targetAmount,
-          currentAmount: updatedGoal.currentAmount !== undefined ? parseFloat(updatedGoal.currentAmount) : g.currentAmount
-        };
-        return updated;
-      }
-      return g;
-    });
+    const updated = {
+      ...oldGoal,
+      ...updatedGoal,
+      targetAmount: updatedGoal.targetAmount !== undefined ? parseFloat(updatedGoal.targetAmount) : oldGoal.targetAmount,
+      currentAmount: updatedGoal.currentAmount !== undefined ? parseFloat(updatedGoal.currentAmount) : oldGoal.currentAmount
+    };
 
-    if (!updated) return false;
-
+    const goals = (this.state.goals || []).map(g => g.id === id ? updated : g);
     this.state = { ...this.state, goals };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Goal Vault Updated',
-      message: `Updated details for ${updated.title || 'Goal Vault'}.`,
-      type: 'info',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Updating Goal Vault...',
+      pendingMessage: `Updating details for ${updated.title || 'Goal Vault'}...`,
+      committedTitle: 'Goal Vault Updated',
+      committedMessage: `Updated details for ${updated.title || 'Goal Vault'}.`,
+      committedType: 'info',
+      failureMessage: `Failed to update goal "${updated.title || id}"`,
+      resultKey: 'goal',
+      resultRecord: updated,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        goals: (cur.goals || []).map(g => g.id === id ? oldGoal : g)
+      }),
+      persistCall: () => storage.persistEntityMutation('goals', updated)
     });
 
-    const savePromise = storage.persistEntityMutation('goals', updated).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, goal: updated };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     updated.savePromise = savePromise;
     return updated;
   }
 
   async editGoalAsync(id, updatedGoal) {
     const res = this.editGoal(id, updatedGoal);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Goal not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   contributeGoal(id, amount, accountId = null) {
     const numericAmount = parseFloat(amount) || 0;
-    if (numericAmount <= 0) return;
+    if (numericAmount <= 0) return false;
+
+    const oldGoal = this.state.goals.find(g => g.id === id);
+    if (!oldGoal) return false;
 
     const prevState = { ...this.state };
     let sourceAccountName = 'Primary Checking';
     let affectedAcc = null;
+    let oldAccSnapshot = null;
 
     const accounts = this.state.accounts.map(acc => {
-      const isTarget = accountId 
+      const isTarget = accountId
         ? (acc.id === accountId || acc.name === accountId)
         : (acc.isPrimary || acc.type === 'checking');
-      if (isTarget) {
+      if (isTarget && !affectedAcc) {
         sourceAccountName = acc.name;
+        oldAccSnapshot = acc;
         affectedAcc = { ...acc, balance: Math.round((acc.balance - numericAmount) * 100) / 100 };
         return affectedAcc;
       }
       return acc;
     });
 
-    let targetGoal = null;
-    const goals = this.state.goals.map(g => {
-      if (g.id === id) {
-        const newAmt = g.currentAmount + numericAmount;
-        targetGoal = { ...g, currentAmount: newAmt };
-        return targetGoal;
-      }
-      return g;
-    });
-
-    if (!targetGoal) return;
+    const targetGoal = { ...oldGoal, currentAmount: Math.round((oldGoal.currentAmount + numericAmount) * 100) / 100 };
+    const goals = this.state.goals.map(g => g.id === id ? targetGoal : g);
 
     this.state = { ...this.state, goals, accounts };
-    this.persistenceStatus = 'PENDING';
 
     const isComplete = targetGoal.currentAmount >= targetGoal.targetAmount;
-    const notif = this.addNotification({
-      title: isComplete ? 'Goal Milestone Achieved!' : 'Vault Contribution',
-      message: isComplete 
-        ? `Congratulations! You reached your target for ${targetGoal.title}!` 
-        : `Contributed $${numericAmount.toFixed(2)} from ${sourceAccountName} to ${targetGoal.title}. (${((targetGoal.currentAmount / targetGoal.targetAmount) * 100).toFixed(0)}% reached)`,
-      type: isComplete ? 'success' : 'info',
-      durability: 'pending'
-    });
-
     const related = affectedAcc ? [{ store: 'accounts', record: affectedAcc }] : [];
 
-    const savePromise = storage.persistEntityMutation('goals', targetGoal, related).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true, goal: targetGoal };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Processing Vault Contribution...',
+      pendingMessage: `Transferring $${numericAmount.toFixed(2)} to ${targetGoal.title}...`,
+      committedTitle: isComplete ? 'Goal Milestone Achieved!' : 'Vault Contribution',
+      committedMessage: isComplete
+        ? `Congratulations! You reached your target for ${targetGoal.title}!`
+        : `Contributed $${numericAmount.toFixed(2)} from ${sourceAccountName} to ${targetGoal.title}. (${((targetGoal.currentAmount / targetGoal.targetAmount) * 100).toFixed(0)}% reached)`,
+      committedType: isComplete ? 'success' : 'info',
+      failureMessage: `Contribution to "${targetGoal.title}" could NOT be saved`,
+      resultKey: 'goal',
+      resultRecord: targetGoal,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        goals: cur.goals.map(g => g.id === id ? oldGoal : g),
+        accounts: oldAccSnapshot
+          ? cur.accounts.map(a => a.id === oldAccSnapshot.id ? oldAccSnapshot : a)
+          : cur.accounts
+      }),
+      persistCall: () => storage.persistEntityMutation('goals', targetGoal, related)
     });
 
-    this.pendingPersistence = savePromise;
     targetGoal.savePromise = savePromise;
     return targetGoal;
   }
 
   async contributeGoalAsync(id, amount, accountId = null) {
     const res = this.contributeGoal(id, amount, accountId);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Goal not found or invalid contribution amount' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   deleteGoal(id) {
@@ -1243,38 +1131,30 @@ export class Store {
     const prevState = { ...this.state };
     const goals = this.state.goals.filter(g => g.id !== id);
     this.state = { ...this.state, goals };
-    this.persistenceStatus = 'PENDING';
 
-    const notif = this.addNotification({
-      title: 'Goal Vault Removed',
-      message: `Removed ${target.title} from goal vaults.`,
-      type: 'warning',
-      durability: 'pending'
+    const savePromise = this._executeDurableMutation({
+      prevState,
+      pendingTitle: 'Removing Goal Vault...',
+      pendingMessage: `Removing ${target.title}...`,
+      committedTitle: 'Goal Vault Removed',
+      committedMessage: `Removed ${target.title} from goal vaults.`,
+      committedType: 'warning',
+      failureMessage: `Failed to delete goal "${target.title}"`,
+      rollbackUpdater: (cur) => ({
+        ...cur,
+        goals: [...cur.goals, target]
+      }),
+      persistCall: () => storage.deleteEntity('goals', id)
     });
 
-    const savePromise = storage.deleteEntity('goals', id).then(res => {
-      if (res && res.success !== false) {
-        this.persistenceStatus = 'SAVED';
-        if (notif) notif.durability = 'committed';
-        storage.persistState(this.state).catch(() => {});
-        return { success: true };
-      } else {
-        this.state = prevState;
-        this.persistenceStatus = 'ERROR';
-        if (notif) notif.durability = 'failed';
-        this.notify();
-        return { success: false, error: res?.error };
-      }
-    });
-
-    this.pendingPersistence = savePromise;
     return { id, title: target.title, savePromise };
   }
 
   async deleteGoalAsync(id) {
     const res = this.deleteGoal(id);
-    if (res && res.savePromise) await res.savePromise;
-    return res;
+    if (!res) return { success: false, error: 'Goal not found' };
+    const saveRes = await res.savePromise;
+    return { ...res, ...saveRes };
   }
 
   // --- Notifications Actions ---

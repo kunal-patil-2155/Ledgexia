@@ -6,7 +6,10 @@
 **Post-Repair Tag**: `checkpoint-repaired-phase-a-idb`  
 **Date**: 2026-11-24  
 **Audit Document Reference**: [PHASE_A_INDEPENDENT_VERIFICATION.md](file:///C:/Users/Lenovo/.gemini/antigravity/scratch/ledgexia/docs/PHASE_A_INDEPENDENT_VERIFICATION.md)  
-**Status**: 100% ACCEPTED & CERTIFIED  
+**Status**: REPAIRED — PENDING INDEPENDENT FINAL ACCEPTANCE AUDIT (See `docs/PHASE_A_FINAL_REPAIR_REPORT.md` & `docs/PHASE_A_DEFECT_CLOSURE_MATRIX.md`)  
+
+> [!IMPORTANT]
+> Previous checklist status (`100% ACCEPTED & CERTIFIED` at `f6d67c7`) was rejected by the independent audit (`docs/PHASE_A_FINAL_INDEPENDENT_ACCEPTANCE.md`). Following completion of the Phase A Final Defect Repair cycle, final acceptance remains contingent on a new independent audit. Append-only audit event recording (`audit_events`) is **not implemented** in Phase A and remains deferred to Phase B.  
 
 ---
 

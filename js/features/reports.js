@@ -63,7 +63,8 @@ export class ReportsFeature {
     container.innerHTML = html;
   }
 
-  static generateReport() {
+  static async generateReport() {
+    await store.waitForPersistence();
     const state = store.getState();
     const csvText = Exporter.toCSV(state.transactions || []);
     const timestamp = new Date().toISOString().split('T')[0];

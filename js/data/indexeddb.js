@@ -21,10 +21,7 @@ export class IndexedDBEngine {
    * @returns {boolean}
    */
   isAvailable() {
-    if (typeof window === 'undefined' && typeof indexedDB === 'undefined') {
-      return false;
-    }
-    return true;
+    return typeof indexedDB !== 'undefined' && indexedDB !== null;
   }
 
   /**
@@ -170,23 +167,46 @@ export class IndexedDBEngine {
    * @returns {Promise<Array>}
    */
   async getAll(storeName) {
-    try {
-      const db = await this.open();
-      if (!db.objectStoreNames.contains(storeName)) {
-        return [];
-      }
-      return new Promise((resolve, reject) => {
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    if (!db.objectStoreNames.contains(storeName)) {
+      const err = new Error(`Object store "${storeName}" does not exist`);
+      this.setHealth('DEGRADED', err.message, err);
+      throw err;
+    }
+
+    return new Promise((resolve, reject) => {
+      try {
         const tx = db.transaction([storeName], 'readonly');
         const store = tx.objectStore(storeName);
         const request = store.getAll();
 
         request.onsuccess = () => resolve(request.result || []);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (err) {
-      console.error(`[IndexedDBEngine] getAll failed on store "${storeName}":`, err);
-      return [];
-    }
+        request.onerror = () => {
+          const err = request.error || new Error(`getAll failed on ${storeName}`);
+          this.setHealth('DEGRADED', `Read failed on ${storeName}`, err);
+          reject(err);
+        };
+        tx.onerror = () => {
+          const err = tx.error || request.error || new Error(`Read transaction error on ${storeName}`);
+          this.setHealth('DEGRADED', `Read transaction error on ${storeName}`, err);
+          reject(err);
+        };
+        tx.onabort = () => {
+          const err = tx.error || new Error(`Read transaction aborted on ${storeName}`);
+          this.setHealth('DEGRADED', `Read transaction aborted on ${storeName}`, err);
+          reject(err);
+        };
+      } catch (err) {
+        this.setHealth('DEGRADED', `Read exception on ${storeName}`, err);
+        reject(err);
+      }
+    });
   }
 
   /**
@@ -195,23 +215,46 @@ export class IndexedDBEngine {
    * @param {any} key 
    */
   async get(storeName, key) {
-    try {
-      const db = await this.open();
-      if (!db.objectStoreNames.contains(storeName)) {
-        return null;
-      }
-      return new Promise((resolve, reject) => {
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    if (!db.objectStoreNames.contains(storeName)) {
+      const err = new Error(`Object store "${storeName}" does not exist`);
+      this.setHealth('DEGRADED', err.message, err);
+      throw err;
+    }
+
+    return new Promise((resolve, reject) => {
+      try {
         const tx = db.transaction([storeName], 'readonly');
         const store = tx.objectStore(storeName);
         const request = store.get(key);
 
         request.onsuccess = () => resolve(request.result || null);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (err) {
-      console.error(`[IndexedDBEngine] get failed on store "${storeName}":`, err);
-      return null;
-    }
+        request.onerror = () => {
+          const err = request.error || new Error(`get failed on ${storeName}`);
+          this.setHealth('DEGRADED', `Read failed on ${storeName}`, err);
+          reject(err);
+        };
+        tx.onerror = () => {
+          const err = tx.error || request.error || new Error(`Read transaction error on ${storeName}`);
+          this.setHealth('DEGRADED', `Read transaction error on ${storeName}`, err);
+          reject(err);
+        };
+        tx.onabort = () => {
+          const err = tx.error || new Error(`Read transaction aborted on ${storeName}`);
+          this.setHealth('DEGRADED', `Read transaction aborted on ${storeName}`, err);
+          reject(err);
+        };
+      } catch (err) {
+        this.setHealth('DEGRADED', `Read exception on ${storeName}`, err);
+        reject(err);
+      }
+    });
   }
 
   /**
@@ -221,31 +264,45 @@ export class IndexedDBEngine {
    * @returns {Promise<boolean>}
    */
   async put(storeName, record) {
-    try {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction([storeName], 'readwrite');
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      let tx;
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        const resolvedErr = err || new Error(`Write failed on ${storeName}`);
+        this.setHealth('DEGRADED', `Write failed on ${storeName}`, resolvedErr);
+        reject(resolvedErr);
+      };
+
+      try {
+        tx = db.transaction([storeName], 'readwrite');
         const store = tx.objectStore(storeName);
         const request = store.put(record);
 
+        request.onerror = () => fail(request.error || tx.error);
         tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
           this.setHealth('HEALTHY', 'Write transaction committed');
           resolve(true);
         };
-        tx.onerror = () => {
-          const err = tx.error || request.error;
-          this.setHealth('DEGRADED', `Write failed on ${storeName}`, err);
-          reject(err);
-        };
-        tx.onabort = () => {
-          this.setHealth('DEGRADED', `Transaction aborted on ${storeName}`);
-          reject(new Error('Transaction aborted'));
-        };
-      });
-    } catch (err) {
-      console.error(`[IndexedDBEngine] put failed on store "${storeName}":`, err);
-      return false;
-    }
+        tx.onerror = () => fail(tx.error || request.error);
+        tx.onabort = () => fail(tx.error || new Error(`Transaction aborted on ${storeName}`));
+      } catch (err) {
+        if (tx) {
+          try { tx.abort(); } catch {}
+        }
+        fail(err);
+      }
+    });
   }
 
   /**
@@ -255,21 +312,45 @@ export class IndexedDBEngine {
    * @returns {Promise<boolean>}
    */
   async delete(storeName, key) {
-    try {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction([storeName], 'readwrite');
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      let tx;
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        const resolvedErr = err || new Error(`Delete failed on ${storeName}`);
+        this.setHealth('DEGRADED', `Delete failed on ${storeName}`, resolvedErr);
+        reject(resolvedErr);
+      };
+
+      try {
+        tx = db.transaction([storeName], 'readwrite');
         const store = tx.objectStore(storeName);
         const request = store.delete(key);
 
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => reject(tx.error || request.error);
-        tx.onabort = () => reject(new Error('Transaction aborted'));
-      });
-    } catch (err) {
-      console.error(`[IndexedDBEngine] delete failed on store "${storeName}":`, err);
-      return false;
-    }
+        request.onerror = () => fail(request.error || tx.error);
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          this.setHealth('HEALTHY', 'Delete transaction committed');
+          resolve(true);
+        };
+        tx.onerror = () => fail(tx.error || request.error);
+        tx.onabort = () => fail(tx.error || new Error(`Delete transaction aborted on ${storeName}`));
+      } catch (err) {
+        if (tx) {
+          try { tx.abort(); } catch {}
+        }
+        fail(err);
+      }
+    });
   }
 
   /**
@@ -280,27 +361,48 @@ export class IndexedDBEngine {
    */
   async putBatch(storeName, records) {
     if (!records || records.length === 0) return true;
-    try {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction([storeName], 'readwrite');
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      let tx;
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        const resolvedErr = err || new Error(`Batch put failed on ${storeName}`);
+        this.setHealth('DEGRADED', `Batch put failed on ${storeName}`, resolvedErr);
+        reject(resolvedErr);
+      };
+
+      try {
+        tx = db.transaction([storeName], 'readwrite');
         const store = tx.objectStore(storeName);
 
         for (const item of records) {
-          store.put(item);
+          const req = store.put(item);
+          req.onerror = () => fail(req.error || tx.error);
         }
 
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => {
-          this.setHealth('DEGRADED', `Batch put failed on ${storeName}`, tx.error);
-          reject(tx.error);
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          this.setHealth('HEALTHY', `Batch write committed on ${storeName}`);
+          resolve(true);
         };
-        tx.onabort = () => reject(new Error('Batch transaction aborted'));
-      });
-    } catch (err) {
-      console.error(`[IndexedDBEngine] putBatch failed on store "${storeName}":`, err);
-      return false;
-    }
+        tx.onerror = () => fail(tx.error);
+        tx.onabort = () => fail(tx.error || new Error(`Batch transaction aborted on ${storeName}`));
+      } catch (err) {
+        if (tx) {
+          try { tx.abort(); } catch {}
+        }
+        fail(err);
+      }
+    });
   }
 
   /**
@@ -311,40 +413,48 @@ export class IndexedDBEngine {
    * @returns {Promise<boolean>}
    */
   async executeAtomicMutation(storeNames, mutationFn) {
-    try {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(storeNames, 'readwrite');
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
+    }
+
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      let tx;
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        const resolvedErr = err || new Error('Atomic mutation aborted');
+        this.setHealth('DEGRADED', 'Atomic mutation error', resolvedErr);
+        reject(resolvedErr);
+      };
+
+      try {
+        tx = db.transaction(storeNames, 'readwrite');
         const stores = {};
         for (const s of storeNames) {
           stores[s] = tx.objectStore(s);
         }
 
-        try {
-          mutationFn(stores);
-        } catch (innerErr) {
-          tx.abort();
-          reject(innerErr);
-          return;
-        }
+        mutationFn(stores, tx);
 
         tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
           this.setHealth('HEALTHY', 'Atomic mutation committed');
           resolve(true);
         };
-        tx.onerror = () => {
-          this.setHealth('DEGRADED', 'Atomic mutation transaction error', tx.error);
-          reject(tx.error);
-        };
-        tx.onabort = () => {
-          this.setHealth('DEGRADED', 'Atomic mutation aborted');
-          reject(new Error('Transaction aborted'));
-        };
-      });
-    } catch (err) {
-      console.error('[IndexedDBEngine] executeAtomicMutation failed:', err);
-      return false;
-    }
+        tx.onerror = () => fail(tx.error);
+        tx.onabort = () => fail(tx.error || new Error('Atomic mutation aborted'));
+      } catch (err) {
+        if (tx) {
+          try { tx.abort(); } catch {}
+        }
+        fail(err);
+      }
+    });
   }
 
   /**
@@ -352,18 +462,43 @@ export class IndexedDBEngine {
    * @param {string} storeName 
    */
   async clear(storeName) {
-    try {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction([storeName], 'readwrite');
-        const store = tx.objectStore(storeName);
-        store.clear();
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch (err) {
-      return false;
+    if (!this.isAvailable()) {
+      const err = new Error('IndexedDB unavailable');
+      this.setHealth('FAILED', 'IndexedDB unavailable', err);
+      throw err;
     }
+
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      let tx;
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        const resolvedErr = err || new Error(`Clear failed on ${storeName}`);
+        this.setHealth('DEGRADED', `Clear failed on ${storeName}`, resolvedErr);
+        reject(resolvedErr);
+      };
+
+      try {
+        tx = db.transaction([storeName], 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.clear();
+        req.onerror = () => fail(req.error || tx.error);
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve(true);
+        };
+        tx.onerror = () => fail(tx.error || req.error);
+        tx.onabort = () => fail(tx.error || new Error(`Clear aborted on ${storeName}`));
+      } catch (err) {
+        if (tx) {
+          try { tx.abort(); } catch {}
+        }
+        fail(err);
+      }
+    });
   }
 
   // Backward compatibility with previous IndexedDBWrapper interface

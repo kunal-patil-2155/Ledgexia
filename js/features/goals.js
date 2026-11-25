@@ -103,15 +103,18 @@ export class GoalsFeature {
             <input type="date" id="gol-date" class="form-control" value="2026-12-31" required>
           </div>
         </div>
+        <div id="gol-create-error" class="text-xs text-danger mb-3" style="display: none;"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
-          <button type="submit" class="btn btn-primary btn-sm">Create Goal Vault</button>
+          <button type="submit" id="gol-create-submit-btn" class="btn btn-primary btn-sm">Create Goal Vault</button>
         </div>
       </form>
     `, (modalEl) => {
       const form = modalEl.querySelector('#create-goal-form');
+      const errEl = modalEl.querySelector('#gol-create-error');
+      const submitBtn = modalEl.querySelector('#gol-create-submit-btn');
       if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const title = modalEl.querySelector('#gol-title').value;
           const targetAmount = parseFloat(modalEl.querySelector('#gol-target').value);
@@ -119,13 +122,30 @@ export class GoalsFeature {
           const category = modalEl.querySelector('#gol-category').value;
           const targetDate = modalEl.querySelector('#gol-date').value;
 
-          store.addGoal({ title, targetAmount, currentAmount, category, targetDate });
-          Modal.closeCustom();
-          Toast.show({
-            type: 'success',
-            title: 'Goal Vault Created',
-            message: `Created goal vault "${title}" ($${targetAmount}).`
-          });
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) errEl.style.display = 'none';
+
+          const result = await store.addGoalAsync({ title, targetAmount, currentAmount, category, targetDate });
+          if (result && result.success) {
+            Modal.closeCustom();
+            Toast.show({
+              type: 'success',
+              title: 'Goal Vault Created',
+              message: `Committed goal vault "${title}" ($${targetAmount}) to IndexedDB.`
+            });
+          } else {
+            if (submitBtn) submitBtn.disabled = false;
+            const errMsg = result?.error || 'Failed to persist goal vault.';
+            if (errEl) {
+              errEl.textContent = errMsg;
+              errEl.style.display = 'block';
+            }
+            Toast.show({
+              type: 'error',
+              title: 'Goal Save Failed',
+              message: errMsg
+            });
+          }
         });
       }
     });
@@ -141,19 +161,44 @@ export class GoalsFeature {
           <label class="form-label">Contribution Amount</label>
           <input type="number" step="10" id="contrib-amount" class="form-control" placeholder="250" required>
         </div>
+        <div id="gol-contrib-error" class="text-xs text-danger mb-3" style="display: none;"></div>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
-          <button type="submit" class="btn btn-primary btn-sm">Transfer Funds</button>
+          <button type="submit" id="gol-contrib-submit-btn" class="btn btn-primary btn-sm">Transfer Funds</button>
         </div>
       </form>
     `, (modalEl) => {
       const form = modalEl.querySelector('#contribute-goal-form');
+      const errEl = modalEl.querySelector('#gol-contrib-error');
+      const submitBtn = modalEl.querySelector('#gol-contrib-submit-btn');
       if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const amount = parseFloat(modalEl.querySelector('#contrib-amount').value);
-          store.contributeGoal(id, amount);
-          Modal.closeCustom();
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) errEl.style.display = 'none';
+
+          const result = await store.contributeGoalAsync(id, amount);
+          if (result && result.success) {
+            Modal.closeCustom();
+            Toast.show({
+              type: 'success',
+              title: 'Contribution Committed',
+              message: `Transferred $${amount.toFixed(2)} to "${goal.title}" in IndexedDB.`
+            });
+          } else {
+            if (submitBtn) submitBtn.disabled = false;
+            const errMsg = result?.error || 'Failed to persist goal contribution.';
+            if (errEl) {
+              errEl.textContent = errMsg;
+              errEl.style.display = 'block';
+            }
+            Toast.show({
+              type: 'error',
+              title: 'Contribution Failed',
+              message: errMsg
+            });
+          }
         });
       }
     });

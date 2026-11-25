@@ -5,7 +5,9 @@
 **Branch**: `repair/phase-a-persistence-defects`  
 **Baseline Commit**: `ab08892`  
 **Checkpoint Tag Pre-Repair**: `checkpoint-pre-persistence-repair`  
-**Status**: COMPLETE — ALL DEFECTS REPAIRED & VERIFIED  
+**Status**: SUPERSEDED BY FINAL REPAIR (See `docs/PHASE_A_FINAL_REPAIR_REPORT.md`)  
+> [!NOTE]
+> **Documentation Correction (2026-11-25)**: The independent acceptance audit (`docs/PHASE_A_FINAL_INDEPENDENT_ACCEPTANCE.md`) identified overstated claims in this earlier report (`Audit Trail: Yes`, rollback coverage on `toggleRecurringStatus`/`editBudget`, and unawaited UI confirmations). Those defects were repaired in the Phase A Final Defect Repair cycle. `audit_events` schema v2 store exists, but append-only audit event recording is **not implemented** in Phase A (deferred to Phase B).  
 
 ---
 
@@ -103,25 +105,25 @@ flowchart TD
 
 ## 4. Method-by-Method Verification Table (All 17 Mutation Paths)
 
-| # | Method | Primary Store | Related Stores | Rollback on Error | Awaitable Completion | Durability Status | Audit Trail | Verified |
-|---|--------|---------------|----------------|-------------------|----------------------|-------------------|-------------|----------|
-| 1 | `addTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `addTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 2 | `editTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `editTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 3 | `deleteTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `deleteTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 4 | `addAccount` | `accounts` | None | Yes | `savePromise` / `addAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 5 | `editAccount` | `accounts` | None | Yes | `savePromise` / `editAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 6 | `deleteAccount` | `accounts` | None | Yes (Guard) | `savePromise` / `deleteAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 7 | `addRecurring` | `recurring` | None | Yes | `savePromise` / `addRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 8 | `editRecurring` | `recurring` | None | Yes | `savePromise` / `editRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 9 | `deleteRecurring` | `recurring` | None | Yes | `savePromise` / `deleteRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 10 | `toggleRecurringStatus` | `recurring` | None | Yes | `savePromise` / `toggleRecurringStatusAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 11 | `addBudget` | `budgets` | None | Yes | `savePromise` / `addBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 12 | `editBudget` | `budgets` | None | Yes | `savePromise` / `editBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 13 | `deleteBudget` | `budgets` | None | Yes | `savePromise` / `deleteBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 14 | `addGoal` | `goals` | None | Yes | `savePromise` / `addGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 15 | `editGoal` | `goals` | None | Yes | `savePromise` / `editGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 16 | `deleteGoal` | `goals` | None | Yes | `savePromise` / `deleteGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
-| 17 | `contributeGoal` | `goals` | `accounts` | Yes | `savePromise` / `contributeGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Yes | PASS |
+| # | Method | Primary Store | Related Stores | Rollback on Error | Awaitable Completion | Durability Status | Audit Trail (`audit_events`) | Final Repair Status |
+|---|--------|---------------|----------------|-------------------|----------------------|-------------------|---|---|
+| 1 | `addTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `addTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 2 | `editTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `editTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 3 | `deleteTransaction` | `transactions` | `accounts` | Yes | `savePromise` / `deleteTransactionAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 4 | `addAccount` | `accounts` | None | Yes | `savePromise` / `addAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 5 | `editAccount` | `accounts` | None | Yes | `savePromise` / `editAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 6 | `deleteAccount` | `accounts` | None | Yes (Guard) | `savePromise` / `deleteAccountAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 7 | `addRecurring` | `recurring` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `addRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 8 | `editRecurring` | `recurring` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `editRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 9 | `deleteRecurring` | `recurring` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `deleteRecurringAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 10 | `toggleRecurringStatus` | `recurring` | None | Yes *(Added in Final Repair; missing in `f6d67c7`)* | `savePromise` / `toggleRecurringStatusAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 11 | `addBudget` | `budgets` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `addBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 12 | `editBudget` | `budgets` | None | Yes *(Added in Final Repair; missing in `f6d67c7`)* | `savePromise` / `editBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 13 | `deleteBudget` | `budgets` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `deleteBudgetAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 14 | `addGoal` | `goals` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `addGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 15 | `editGoal` | `goals` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `editGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 16 | `deleteGoal` | `goals` | None | Yes *(Fixed in Final Repair)* | `savePromise` / `deleteGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
+| 17 | `contributeGoal` | `goals` | `accounts` | Yes *(Fixed in Final Repair)* | `savePromise` / `contributeGoalAsync` | `PENDING` -> `SAVED`/`ERROR` | Not Implemented (Phase B) | Repaired |
 
 ---
 

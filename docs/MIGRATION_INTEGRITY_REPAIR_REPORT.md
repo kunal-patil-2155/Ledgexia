@@ -3,7 +3,9 @@
 **Module**: `js/data/migration.js`  
 **Engine Class**: `MigrationEngine`  
 **Target Schema**: IndexedDB `LedgexiaDB` v2  
-**Status**: ZERO-LOSS PROTOCOL HARDENED & VERIFIED  
+**Status**: HISTORICAL (UPDATED IN FINAL REPAIR — See `docs/PHASE_A_MIGRATION_VERIFICATION.md`)  
+> [!NOTE]
+> **Accuracy Scope Note (2026-11-25)**: In `f6d67c7`, fresh installs did not mark `meta.migration_status = 'COMPLETED'`, `idbEngine.put`/`delete` swallowed errors by returning `false` without `migration.js` checking them, and Scenario 11 mocked `idbEngine.put` rather than triggering a real IDB transaction abort. These gaps are resolved and verified in [PHASE_A_MIGRATION_VERIFICATION.md](file:///C:/Users/Lenovo/.gemini/antigravity/scratch/ledgexia/docs/PHASE_A_MIGRATION_VERIFICATION.md). Note that `meta.pre_migration_backup` IDB fallback and missing backup readback abort are verified by code inspection; real IDB transaction abort, corrupted JSON, stale `localStorage` protection, and retry are verified in Chrome.  
 
 ---
 

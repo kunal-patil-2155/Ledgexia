@@ -1,6 +1,7 @@
 /**
  * Ledgexia Intelligence 2.0 - Real IndexedDB Browser Persistence Test Suite
- * Executes 15 comprehensive persistence and migration scenarios in real Google Chrome via Puppeteer.
+ * Executes 15 comprehensive UI, failure-recovery, migration, and authoritative-export
+ * scenarios in real Google Chrome via Puppeteer against real IndexedDB (LedgexiaDB v2).
  */
 
 import puppeteer from 'puppeteer';
@@ -48,6 +49,11 @@ async function navigateAndReady(page, url) {
   await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
 }
 
+async function reloadAndReady(page) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
+}
+
 (async () => {
   await waitForServer();
   console.log(`[Real IDB Persistence Suite] Server verified live at ${BASE_URL}`);
@@ -55,17 +61,14 @@ async function navigateAndReady(page, url) {
   let browser;
   let passed = 0;
   let failed = 0;
-  const results = [];
 
   function assert(condition, message) {
     if (condition) {
       console.log(`  ✓ PASS: ${message}`);
       passed++;
-      results.push({ test: message, status: 'PASS' });
     } else {
       console.error(`  ✗ FAIL: ${message}`);
       failed++;
-      results.push({ test: message, status: 'FAIL' });
     }
   }
 
@@ -78,7 +81,6 @@ async function navigateAndReady(page, url) {
 
     const page = await browser.newPage();
     page.on('console', msg => {
-      // Filter out high-frequency runtime logs
       const txt = msg.text();
       if (txt.includes('STATE MUTATION') || txt.includes('DOM UPDATE')) return;
       console.log(`    [Browser Console] ${txt}`);
@@ -87,549 +89,719 @@ async function navigateAndReady(page, url) {
       console.error(`    [Browser Page Error] ${err.message}`);
     });
 
-    // Initial navigation
+    // =========================================================================
+    // SCENARIO 10 (First, on clean browser profile): Fresh install + 3 repeated reloads
+    // =========================================================================
+    console.log('\n--- Scenario 1 (Req 10): Fresh Installation -> Repeated Reloads (No Re-Migration) ---');
     await navigateAndReady(page, `${BASE_URL}/dashboard.html`);
 
+    const freshMeta = await page.evaluate(async () => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const migStatus = await idbEngine.get('meta', 'migration_status');
+      const authStore = await idbEngine.get('meta', 'authoritative_store');
+      const txs = await idbEngine.getAll('transactions');
+      const accs = await idbEngine.getAll('accounts');
+      return { migStatus, authStore, txCount: txs.length, accCount: accs.length };
+    });
+
+    assert(freshMeta.migStatus?.value === 'COMPLETED', 'S1.1: Fresh install marks meta.migration_status = COMPLETED');
+    assert(freshMeta.authStore?.value === 'indexeddb', 'S1.2: Fresh install marks meta.authoritative_store = indexeddb');
+    assert(freshMeta.txCount === 5 && freshMeta.accCount === 4, 'S1.3: Fresh install seeded all initial records into IndexedDB');
+
+    let migrationTriggeredOnReload = false;
+    for (let r = 1; r <= 3; r++) {
+      await reloadAndReady(page);
+      const needed = await page.evaluate(async () => {
+        const { migrationEngine } = await import('./js/data/migration.js');
+        return await migrationEngine.isMigrationNeeded();
+      });
+      if (needed) migrationTriggeredOnReload = true;
+    }
+    assert(migrationTriggeredOnReload === false, 'S1.4: Repeated reloads (3x) never re-trigger migration');
+
     // =========================================================================
-    // SCENARIO 1: Create transaction in UI -> reload page -> verify in IDB and DOM
+    // SCENARIO 2 (Reqs 1, 9): Actual UI Transaction Creation + Commit-Gated Toast + Reload
     // =========================================================================
-    console.log('\n--- Scenario 1: Create Transaction -> Reload -> Verify IDB & DOM ---');
+    console.log('\n--- Scenario 2 (Reqs 1, 9): Actual UI Transaction Creation -> Commit-Gated Toast -> Reload ---');
     await navigateAndReady(page, `${BASE_URL}/transactions.html`);
+
+    const preAddChecking = await page.evaluate(async () => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const { Toast } = await import('./js/components/toast.js');
+      const { store } = await import('./js/core/state.js');
+      const acc = await idbEngine.get('accounts', 'acc_main_checking');
+
+      // Spy on Toast.show to verify success toast only runs AFTER persistenceStatus === 'SAVED' and IDB has record
+      window.__TOAST_AUDIT__ = [];
+      const origShow = Toast.show.bind(Toast);
+      Toast.show = function(opts) {
+        window.__TOAST_AUDIT__.push({
+          type: opts.type,
+          title: opts.title,
+          persistenceStatusAtToast: store.persistenceStatus,
+          txCountInMemory: store.getState().transactions.length
+        });
+        return origShow(opts);
+      };
+
+      return acc ? acc.balance : null;
+    });
+
     await page.click('button[data-action="add-transaction"]');
-    await delay(300);
-    await page.type('#tx-description', 'Real Groceries Expense');
+    await delay(250);
+    await page.type('#tx-description', 'UI Audited Groceries');
     await page.select('#tx-type', 'expense');
     await page.type('#tx-amount', '125.50');
     await page.select('#tx-category', 'Groceries');
-    await page.click('#add-transaction-form button[type="submit"]');
-    await delay(600);
+    await page.click('#tx-submit-btn');
 
-    // Verify row appeared in DOM
-    const s1RowBeforeReload = await page.evaluate(() => {
-      return document.getElementById('transactions-table-body')?.textContent.includes('Real Groceries Expense');
-    });
-    assert(s1RowBeforeReload === true, 'S1.1: Transaction rendered in DOM immediately');
+    // Wait for modal to close asynchronously after real IDB commit
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById('custom-dynamic-modal');
+      return !dialog || !dialog.hasAttribute('open');
+    }, { timeout: 5000 });
 
-    // Reload page
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s1DomAfterReload = await page.evaluate(() => {
-      return document.getElementById('transactions-table-body')?.textContent.includes('Real Groceries Expense');
-    });
-    assert(s1DomAfterReload === true, 'S1.2: Transaction persisted in DOM after full page reload');
-
-    const s1IdbAfterReload = await page.evaluate(async () => {
+    const toastAudit = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-      const all = await idbEngine.getAll('transactions');
-      return all.some(t => t.description === 'Real Groceries Expense' && t.amount === 125.50);
-    });
-    assert(s1IdbAfterReload === true, 'S1.3: Transaction authoritatively persisted in IndexedDB');
-
-    // =========================================================================
-    // SCENARIO 2: Delete transaction in UI -> reload page -> verify NO resurrection
-    // =========================================================================
-    console.log('\n--- Scenario 2: Delete Transaction -> Reload -> Verify No Resurrection ---');
-    const deleteTargetId = await page.evaluate(async () => {
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-      const all = await idbEngine.getAll('transactions');
-      const match = all.find(t => t.description === 'Real Groceries Expense');
-      return match ? match.id : null;
-    });
-
-    await page.evaluate(async (txId) => {
-      const { store } = await import('./js/core/state.js');
-      await store.deleteTransactionAsync(txId);
-    }, deleteTargetId);
-    await delay(400);
-
-    // Reload page
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s2DomDeleted = await page.evaluate(() => {
-      return !document.getElementById('transactions-table-body')?.textContent.includes('Real Groceries Expense');
-    });
-    assert(s2DomDeleted === true, 'S2.1: Deleted transaction absent from DOM after reload');
-
-    const s2IdbDeleted = await page.evaluate(async (txId) => {
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-      const all = await idbEngine.getAll('transactions');
-      return !all.some(t => t.id === txId);
-    }, deleteTargetId);
-    assert(s2IdbDeleted === true, 'S2.2: Deleted transaction permanently absent from IndexedDB (no resurrection)');
-
-    // =========================================================================
-    // SCENARIO 3: Edit transaction in UI -> reload page -> verify updated values persist
-    // =========================================================================
-    console.log('\n--- Scenario 3: Edit Transaction -> Reload -> Verify Updated Values Persist ---');
-    const editTargetId = await page.evaluate(async () => {
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-      const all = await idbEngine.getAll('transactions');
-      return all[0].id;
-    });
-
-    await page.evaluate(async (txId) => {
-      const { store } = await import('./js/core/state.js');
-      await store.editTransactionAsync(txId, {
-        description: 'Renamed Utility Bill Payment',
-        amount: 88.75
-      });
-    }, editTargetId);
-    await delay(400);
-
-    // Reload page
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s3IdbEdited = await page.evaluate(async (txId) => {
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-      const all = await idbEngine.getAll('transactions');
-      const match = all.find(t => t.id === txId);
-      return match && match.description === 'Renamed Utility Bill Payment' && match.amount === 88.75;
-    }, editTargetId);
-    assert(Boolean(s3IdbEdited) === true, 'S3.1: Edited transaction description and amount persisted in IndexedDB');
-
-    // =========================================================================
-    // SCENARIO 4: Transfer between accounts -> reload page -> verify both balances correct
-    // =========================================================================
-    console.log('\n--- Scenario 4: Account Transfer -> Reload -> Verify Both Balances ---');
-    await navigateAndReady(page, `${BASE_URL}/accounts.html`);
-
-    const s4InitialBalances = await page.evaluate(async () => {
-      const { store } = await import('./js/core/state.js');
-      const accounts = store.getState().accounts;
+      const allTxs = await idbEngine.getAll('transactions');
       return {
-        checking: accounts[0],
-        savings: accounts[1]
+        toasts: window.__TOAST_AUDIT__,
+        inIdbNow: allTxs.some(t => t.description === 'UI Audited Groceries' && t.amount === 125.50)
       };
     });
 
-    const s4TransferAmount = 250.00;
-    await page.evaluate(async (amt, srcId, destId) => {
-      const { store } = await import('./js/core/state.js');
-      await store.addTransactionAsync({
-        description: 'Monthly Savings Transfer',
-        amount: amt,
-        type: 'transfer',
-        accountId: srcId,
-        destinationAccountId: destId,
-        category: 'Transfer'
-      });
-    }, s4TransferAmount, s4InitialBalances.checking.id, s4InitialBalances.savings.id);
-    await delay(500);
+    const successToast = toastAudit.toasts.find(t => t.type === 'success' && t.title === 'Transaction Saved');
+    assert(Boolean(successToast), 'S2.1: Success toast emitted after UI transaction submit');
+    assert(successToast?.persistenceStatusAtToast === 'SAVED', 'S2.2: Success toast fired ONLY after store.persistenceStatus === SAVED');
+    assert(toastAudit.inIdbNow === true, 'S2.3: Created transaction present in IndexedDB');
 
-    // Reload page
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s4BalancesAfterReload = await page.evaluate(async (srcId, destId) => {
+    await reloadAndReady(page);
+    const afterCreateReload = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-      const accounts = await idbEngine.getAll('accounts');
+      const txs = await idbEngine.getAll('transactions');
+      const acc = await idbEngine.get('accounts', 'acc_main_checking');
       return {
-        checking: accounts.find(a => a.id === srcId)?.balance,
-        savings: accounts.find(a => a.id === destId)?.balance
+        domHasRow: document.getElementById('transactions-table-body')?.textContent.includes('UI Audited Groceries'),
+        tx: txs.find(t => t.description === 'UI Audited Groceries'),
+        checkingBalance: acc?.balance
       };
-    }, s4InitialBalances.checking.id, s4InitialBalances.savings.id);
+    });
 
-    const expectedChecking = Math.round((s4InitialBalances.checking.balance - s4TransferAmount) * 100) / 100;
-    const expectedSavings = Math.round((s4InitialBalances.savings.balance + s4TransferAmount) * 100) / 100;
-
-    assert(s4BalancesAfterReload.checking === expectedChecking,
-      `S4.1: Source checking balance decremented correctly: expected ${expectedChecking}, got ${s4BalancesAfterReload.checking}`);
-    assert(s4BalancesAfterReload.savings === expectedSavings,
-      `S4.2: Destination savings balance incremented correctly: expected ${expectedSavings}, got ${s4BalancesAfterReload.savings}`);
+    assert(afterCreateReload.domHasRow === true, 'S2.4: UI-created transaction rendered in DOM after reload');
+    assert(afterCreateReload.tx?.amount === 125.50, 'S2.5: UI-created transaction persisted in IndexedDB transactions store');
+    assert(afterCreateReload.checkingBalance === Math.round((preAddChecking - 125.50) * 100) / 100,
+      `S2.6: Account balance persisted atomically in IndexedDB accounts store (${afterCreateReload.checkingBalance})`);
 
     // =========================================================================
-    // SCENARIO 5: Delete account with dependent transactions -> safe rejection -> reload
+    // SCENARIO 3 (Req 2): Actual UI Transaction Editing & Reload
     // =========================================================================
-    console.log('\n--- Scenario 5: Delete Account with Dependent Tx -> Safe Rejection ---');
-    const s5Result = await page.evaluate(async (accId) => {
-      const { store } = await import('./js/core/state.js');
-      return await store.deleteAccount(accId);
-    }, s4InitialBalances.checking.id);
+    console.log('\n--- Scenario 3 (Req 2): Actual UI Transaction Editing -> Reload ---');
+    const createdTxId = afterCreateReload.tx.id;
+    await page.click(`button[data-action="edit-transaction-record"][data-id="${createdTxId}"]`);
+    await page.waitForSelector('#edit-transaction-form', { timeout: 5000 });
 
-    assert(s5Result === false || (s5Result && s5Result.success === false),
-      `S5.1: Account deletion safely rejected due to dependent transactions`);
+    await page.evaluate(() => {
+      document.getElementById('edit-tx-description').value = '';
+      document.getElementById('edit-tx-amount').value = '';
+    });
+    await page.type('#edit-tx-description', 'UI Edited Groceries');
+    await page.type('#edit-tx-amount', '200.00');
+    await page.click('#edit-tx-submit-btn');
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById('custom-dynamic-modal');
+      return !dialog || !dialog.hasAttribute('open');
+    }, { timeout: 5000 });
 
-    const s5AccountStillExists = await page.evaluate(async (accId) => {
+    await reloadAndReady(page);
+    const afterEditReload = await page.evaluate(async (txId) => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-      const accounts = await idbEngine.getAll('accounts');
-      return accounts.some(a => a.id === accId);
-    }, s4InitialBalances.checking.id);
-    assert(s5AccountStillExists === true, 'S5.2: Account preserved in IndexedDB after rejected deletion');
+      const tx = await idbEngine.get('transactions', txId);
+      const acc = await idbEngine.get('accounts', 'acc_main_checking');
+      return {
+        domHasEdited: document.getElementById('transactions-table-body')?.textContent.includes('UI Edited Groceries'),
+        tx,
+        checkingBalance: acc?.balance
+      };
+    }, createdTxId);
+
+    assert(afterEditReload.domHasEdited === true, 'S3.1: UI-edited transaction rendered in DOM after reload');
+    assert(afterEditReload.tx?.description === 'UI Edited Groceries' && afterEditReload.tx?.amount === 200,
+      'S3.2: UI-edited transaction fields persisted in IndexedDB');
+    assert(afterEditReload.checkingBalance === Math.round((preAddChecking - 200.00) * 100) / 100,
+      'S3.3: Account balance reconciled after UI transaction edit');
 
     // =========================================================================
-    // SCENARIO 6: Add budget -> reload page -> verify budget in IDB and DOM
+    // SCENARIO 4 (Req 3): Actual UI Transaction Deletion & Reload (No Resurrection)
     // =========================================================================
-    console.log('\n--- Scenario 6: Add Budget -> Reload -> Verify IDB & DOM ---');
+    console.log('\n--- Scenario 4 (Req 3): Actual UI Transaction Deletion -> Reload ---');
+    await page.click(`button[data-action="delete-transaction-record"][data-id="${createdTxId}"]`);
+    await page.waitForSelector('#confirm-delete-btn', { timeout: 5000 });
+    await page.click('#confirm-delete-btn');
+
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById('custom-dynamic-modal');
+      return !dialog || !dialog.hasAttribute('open');
+    }, { timeout: 5000 });
+
+    await reloadAndReady(page);
+    const afterDeleteReload = await page.evaluate(async (txId) => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const txs = await idbEngine.getAll('transactions');
+      const acc = await idbEngine.get('accounts', 'acc_main_checking');
+      return {
+        domRemoved: !document.getElementById('transactions-table-body')?.textContent.includes('UI Edited Groceries'),
+        idbRemoved: !txs.some(t => t.id === txId),
+        checkingBalance: acc?.balance
+      };
+    }, createdTxId);
+
+    assert(afterDeleteReload.domRemoved === true, 'S4.1: UI-deleted transaction absent from DOM after reload');
+    assert(afterDeleteReload.idbRemoved === true, 'S4.2: UI-deleted transaction physically deleted from IndexedDB (no resurrection)');
+    assert(afterDeleteReload.checkingBalance === preAddChecking, 'S4.3: Account balance restored in IndexedDB after UI delete');
+
+    // =========================================================================
+    // SCENARIO 5 (Req 8): Modal Behavior & Rollback on Real IDB Transaction Abort
+    // =========================================================================
+    console.log('\n--- Scenario 5 (Req 8): UI Modal Stays Open & State Rolls Back on Real IDB Abort ---');
+    await page.evaluate(async () => {
+      const { Toast } = await import('./js/components/toast.js');
+      window.__FAIL_TEST_TOASTS__ = [];
+      const origShow = Toast.show.bind(Toast);
+      Toast.show = (opts) => {
+        window.__FAIL_TEST_TOASTS__.push(opts);
+        return origShow(opts);
+      };
+      // Force real IndexedDB transaction abort at IDBDatabase layer
+      window.__ORIG_IDB_TX__ = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = window.__ORIG_IDB_TX__.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
+      };
+    });
+
+    await page.click('button[data-action="add-transaction"]');
+    await delay(200);
+    await page.type('#tx-description', 'Aborted UI Tx');
+    await page.select('#tx-type', 'expense');
+    await page.type('#tx-amount', '999.00');
+    await page.click('#tx-submit-btn');
+    await delay(400);
+
+    const modalAbortResult = await page.evaluate(async () => {
+      IDBDatabase.prototype.transaction = window.__ORIG_IDB_TX__;
+      const { store } = await import('./js/core/state.js');
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const dialog = document.getElementById('custom-dynamic-modal');
+      const errEl = document.getElementById('tx-form-error');
+      const submitBtn = document.getElementById('tx-submit-btn');
+      const txs = await idbEngine.getAll('transactions');
+      return {
+        modalStillOpen: Boolean(dialog && dialog.hasAttribute('open')),
+        inlineErrVisible: Boolean(errEl && errEl.style.display !== 'none' && errEl.textContent.length > 0),
+        submitReenabled: Boolean(submitBtn && !submitBtn.disabled),
+        rolledBackInMemory: !store.getState().transactions.some(t => t.description === 'Aborted UI Tx'),
+        absentInIdb: !txs.some(t => t.description === 'Aborted UI Tx'),
+        hadSuccessToast: window.__FAIL_TEST_TOASTS__.some(t => t.type === 'success'),
+        hadErrorToast: window.__FAIL_TEST_TOASTS__.some(t => t.type === 'error'),
+        status: store.persistenceStatus,
+        healthStatus: idbEngine.getHealth().status
+      };
+    });
+
+    assert(modalAbortResult.modalStillOpen === true, 'S5.1: Modal did NOT close prematurely when IndexedDB aborted');
+    assert(modalAbortResult.inlineErrVisible === true && modalAbortResult.submitReenabled === true,
+      'S5.2: Inline error displayed and submit button re-enabled for retry');
+    assert(modalAbortResult.rolledBackInMemory === true && modalAbortResult.absentInIdb === true,
+      'S5.3: Aborted transaction rolled back from memory and absent in IndexedDB');
+    assert(modalAbortResult.hadSuccessToast === false && modalAbortResult.hadErrorToast === true,
+      'S5.4: Error toast shown with zero false-positive success toast');
+    assert(modalAbortResult.status === 'ERROR' && modalAbortResult.healthStatus === 'DEGRADED',
+      'S5.5: Store status is ERROR and IDB health accurately reflects DEGRADED');
+
+    // =========================================================================
+    // SCENARIO 6 (Req 4): Budget UI Creation, Edit Failure Rollback & Reload
+    // =========================================================================
+    console.log('\n--- Scenario 6 (Req 4): Budget UI Create -> Reload -> Real Abort on Edit Budget ---');
     await navigateAndReady(page, `${BASE_URL}/budgets.html`);
+    await page.click('button[data-action="create-budget"]');
+    await delay(200);
+    await page.select('#bgt-category', 'Transportation');
+    await page.type('#bgt-limit', '450');
+    await page.click('#bgt-create-submit-btn');
 
-    await page.evaluate(async () => {
-      const { store } = await import('./js/core/state.js');
-      await store.addBudgetAsync({
-        category: 'Entertainment',
-        limit: 350.00,
-        period: 'monthly'
-      });
-    });
-    await delay(400);
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById('custom-dynamic-modal');
+      return !dialog || !dialog.hasAttribute('open');
+    }, { timeout: 5000 });
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s6IdbBudget = await page.evaluate(async () => {
+    await reloadAndReady(page);
+    const createdBudget = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-      const budgets = await idbEngine.getAll('budgets');
-      return budgets.some(b => b.category === 'Entertainment' && b.limit === 350.00);
+      const all = await idbEngine.getAll('budgets');
+      return all.find(b => b.category === 'Transportation' && b.limit === 450);
     });
-    assert(s6IdbBudget === true, 'S6.1: New budget persisted in IndexedDB');
+    assert(Boolean(createdBudget), 'S6.1: Budget created via UI persisted in IndexedDB across reload');
 
-    const s6DomBudget = await page.evaluate(() => {
-      return document.body.textContent.includes('Entertainment');
-    });
-    assert(s6DomBudget === true, 'S6.2: New budget rendered in DOM after reload');
-
-    // =========================================================================
-    // SCENARIO 7: Add goal -> reload page -> verify goal in IDB and DOM
-    // =========================================================================
-    console.log('\n--- Scenario 7: Add Goal -> Reload -> Verify IDB & DOM ---');
-    await navigateAndReady(page, `${BASE_URL}/goals.html`);
-
-    await page.evaluate(async () => {
+    // Trigger real IDB abort on editBudget & verify rollback
+    const budgetFailureRes = await page.evaluate(async (bgtId) => {
       const { store } = await import('./js/core/state.js');
-      await store.addGoalAsync({
-        name: 'New High-End Workstation',
-        targetAmount: 4500.00,
-        currentAmount: 1200.00,
-        deadline: '2027-06-30'
-      });
-    });
-    await delay(400);
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const origTx = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = origTx.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
+      };
+      const editRes = await store.editBudgetAsync(bgtId, { limit: 9999, allocated: 9999 });
+      IDBDatabase.prototype.transaction = origTx;
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
+      const memBudget = store.getState().budgets.find(b => b.id === bgtId);
+      const idbBudget = await idbEngine.get('budgets', bgtId);
+      return {
+        editSuccess: editRes.success,
+        memRolledBack: memBudget?.limit === 450,
+        idbUnchanged: idbBudget?.limit === 450,
+        status: store.persistenceStatus
+      };
+    }, createdBudget.id);
 
-    const s7IdbGoal = await page.evaluate(async () => {
+    assert(budgetFailureRes.editSuccess === false && budgetFailureRes.status === 'ERROR',
+      'S6.2: Failed editBudget returns { success: false } and sets ERROR status');
+    assert(budgetFailureRes.memRolledBack === true && budgetFailureRes.idbUnchanged === true,
+      'S6.3: Failed editBudget rolled back in-memory state and kept IDB limit at 450');
+
+    // =========================================================================
+    // SCENARIO 7 (Req 5): Goal UI Creation, Failure Rollback & Reload
+    // =========================================================================
+    console.log('\n--- Scenario 7 (Req 5): Goal UI Create -> Reload -> Real Abort Failure ---');
+    await navigateAndReady(page, `${BASE_URL}/goals.html`);
+    await page.click('button[data-action="add-goal"]');
+    await delay(200);
+    await page.type('#gol-title', 'UI Audited Goal');
+    await page.type('#gol-target', '8000');
+    await page.click('#gol-create-submit-btn');
+
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById('custom-dynamic-modal');
+      return !dialog || !dialog.hasAttribute('open');
+    }, { timeout: 5000 });
+
+    await reloadAndReady(page);
+    const goalAfterReload = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
       const goals = await idbEngine.getAll('goals');
-      return goals.some(g => g.name === 'New High-End Workstation' && g.targetAmount === 4500.00);
+      return goals.find(g => g.title === 'UI Audited Goal' && g.targetAmount === 8000);
     });
-    assert(s7IdbGoal === true, 'S7.1: New goal persisted in IndexedDB');
+    assert(Boolean(goalAfterReload), 'S7.1: UI-created goal persisted in IndexedDB across reload');
 
-    const s7DomGoal = await page.evaluate(() => {
-      return document.body.textContent.includes('New High-End Workstation');
-    });
-    assert(s7DomGoal === true, 'S7.2: New goal rendered in DOM after reload');
-
-    // =========================================================================
-    // SCENARIO 8: Add recurring obligation -> reload page -> verify in IDB and DOM
-    // =========================================================================
-    console.log('\n--- Scenario 8: Add Recurring Obligation -> Reload -> Verify IDB & DOM ---');
-    await navigateAndReady(page, `${BASE_URL}/recurring.html`);
-
-    await page.evaluate(async () => {
+    const goalFailRes = await page.evaluate(async () => {
       const { store } = await import('./js/core/state.js');
-      await store.addRecurringAsync({
-        name: 'Figma Organization Cloud',
-        amount: 45.00,
-        frequency: 'monthly',
-        category: 'Software'
-      });
-    });
-    await delay(400);
-
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__LEDGEXIA_APP_READY__ === true, { timeout: 10000 });
-
-    const s8IdbRec = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-      const recurring = await idbEngine.getAll('recurring');
-      return recurring.some(r => r.name === 'Figma Organization Cloud' && r.amount === 45.00);
-    });
-    assert(s8IdbRec === true, 'S8.1: New recurring obligation persisted in IndexedDB');
-
-    const s8DomRec = await page.evaluate(() => {
-      return document.body.textContent.includes('Figma Organization Cloud');
-    });
-    assert(s8DomRec === true, 'S8.2: New recurring obligation rendered in DOM after reload');
-
-    // =========================================================================
-    // SCENARIO 9: Force IDB transaction abort -> verify rollback & error notif (no false success)
-    // =========================================================================
-    console.log('\n--- Scenario 9: Force Transaction Abort -> Rollback & Error Notification ---');
-    const s9Result = await page.evaluate(async () => {
-      const { store } = await import('./js/core/state.js');
-      const { storage } = await import('./js/data/storage.js');
-
-      // Temporarily mock persistEntityMutation to abort
-      const original = storage.persistEntityMutation;
-      storage.persistEntityMutation = async () => {
-        return { success: false, error: 'Simulated forced transaction abort' };
+      const origTx = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = origTx.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
       };
+      const res = await store.addGoalAsync({ title: 'Aborted Goal', targetAmount: 1000 });
+      IDBDatabase.prototype.transaction = origTx;
 
-      const initialCount = store.getState().transactions.length;
-      const res = await store.addTransactionAsync({
-        description: 'Doomed Transaction',
-        amount: 999.99,
-        type: 'expense'
-      });
-
-      storage.persistEntityMutation = original; // restore
-      const finalCount = store.getState().transactions.length;
-      const notifs = store.getState().notifications;
-      const errorNotif = notifs.find(n => n.title.includes('Persistence Failed') || n.type === 'error');
-
+      const idbGoals = await idbEngine.getAll('goals');
       return {
-        writeSuccess: res.success,
-        countRolledBack: (initialCount === finalCount),
-        hasErrorNotif: Boolean(errorNotif),
+        success: res.success,
+        memClean: !store.getState().goals.some(g => g.title === 'Aborted Goal'),
+        idbClean: !idbGoals.some(g => g.title === 'Aborted Goal'),
         status: store.persistenceStatus
       };
     });
-
-    assert(s9Result.writeSuccess === false, 'S9.1: Aborted transaction returns write failure (no false success)');
-    assert(s9Result.countRolledBack === true, 'S9.2: In-memory optimistic UI rolled back successfully');
-    assert(s9Result.hasErrorNotif === true, 'S9.3: Error notification logged for user visibility');
-    assert(s9Result.status === 'ERROR', 'S9.4: Store durability status reflects ERROR');
+    assert(goalFailRes.success === false && goalFailRes.memClean && goalFailRes.idbClean,
+      'S7.2: Goal creation persistence failure rolled back memory and stayed absent in IndexedDB');
 
     // =========================================================================
-    // SCENARIO 10: Simulate localStorage quota exhaustion -> verify IDB succeeds
+    // SCENARIO 8 (Req 6): Recurring Status Change via UI & Failure Rollback
     // =========================================================================
-    console.log('\n--- Scenario 10: localStorage Quota Exhaustion -> IDB Succeeds Normally ---');
-    const s10Result = await page.evaluate(async () => {
+    console.log('\n--- Scenario 8 (Req 6): Recurring UI Toggle -> Reload -> Real Abort on Toggle ---');
+    await navigateAndReady(page, `${BASE_URL}/recurring.html`);
+    const targetRecId = await page.evaluate(async () => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const all = await idbEngine.getAll('recurring');
+      return all[0]?.id;
+    });
+
+    await page.click(`button[data-action="toggle-recurring"][data-id="${targetRecId}"]`);
+    await delay(400);
+    await reloadAndReady(page);
+
+    const toggledRecAfterReload = await page.evaluate(async (recId) => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      return await idbEngine.get('recurring', recId);
+    }, targetRecId);
+    assert(toggledRecAfterReload?.status === 'paused', 'S8.1: UI recurring status toggle ("paused") persisted in IndexedDB');
+
+    const recFailRes = await page.evaluate(async (recId) => {
       const { store } = await import('./js/core/state.js');
-      const originalSetItem = localStorage.setItem;
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const origTx = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = origTx.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
+      };
+      const res = await store.toggleRecurringStatusAsync(recId);
+      IDBDatabase.prototype.transaction = origTx;
 
-      // Mock localStorage quota exhaustion
-      localStorage.setItem = () => {
+      const memRec = store.getState().recurring.find(r => r.id === recId);
+      const idbRec = await idbEngine.get('recurring', recId);
+      return {
+        success: res.success,
+        memRolledBack: memRec?.status === 'paused',
+        idbUnchanged: idbRec?.status === 'paused',
+        status: store.persistenceStatus
+      };
+    }, targetRecId);
+
+    assert(recFailRes.success === false && recFailRes.status === 'ERROR',
+      'S8.2: Failed toggleRecurringStatus returns { success: false } and sets ERROR status');
+    assert(recFailRes.memRolledBack && recFailRes.idbUnchanged,
+      'S8.3: Failed toggleRecurringStatus rolled back status to "paused" in memory & IDB');
+
+    // =========================================================================
+    // SCENARIO 9 (Req 12): Actual localStorage Quota Failure Injection
+    // =========================================================================
+    console.log('\n--- Scenario 9 (Req 12): Real localStorage QuotaExceededError -> IDB Succeeds ---');
+    await navigateAndReady(page, `${BASE_URL}/transactions.html`);
+    const quotaResult = await page.evaluate(async () => {
+      const { store } = await import('./js/core/state.js');
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const origSetItem = Storage.prototype.setItem;
+
+      Storage.prototype.setItem = function() {
         const err = new Error('QuotaExceededError: DOM Exception 22');
         err.name = 'QuotaExceededError';
         throw err;
       };
 
       const res = await store.addTransactionAsync({
-        description: 'Resilient Quota Expense',
-        amount: 55.00,
+        description: 'Quota Resilient Tx',
+        amount: 77.25,
         type: 'expense',
-        category: 'General'
+        category: 'General',
+        accountId: 'acc_main_checking',
+        account: 'Apex Premier Checking'
       });
 
-      localStorage.setItem = originalSetItem; // restore
+      Storage.prototype.setItem = origSetItem;
+      const txs = await idbEngine.getAll('transactions');
+      return {
+        success: res.success,
+        inIdb: txs.some(t => t.description === 'Quota Resilient Tx' && t.amount === 77.25),
+        status: store.persistenceStatus,
+        health: idbEngine.getHealth().status
+      };
+    });
+
+    assert(quotaResult.success === true && quotaResult.inIdb === true,
+      'S9.1: Transaction persisted to IndexedDB while Storage.prototype.setItem threw QuotaExceededError');
+    assert(quotaResult.status === 'SAVED' && quotaResult.health === 'HEALTHY',
+      'S9.2: Store & IDB health remain SAVED / HEALTHY despite localStorage quota exhaustion');
+
+    // =========================================================================
+    // SCENARIO 10 (Req 11): Stale localStorage NEVER Overwrites Newer IndexedDB on Reload
+    // =========================================================================
+    console.log('\n--- Scenario 10 (Req 11): Stale localStorage with Newer IndexedDB Records ---');
+    await page.evaluate(async () => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      // Simulate stale localStorage with only 1 old transaction AND even remove migration_status
+      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify({
+        accounts: [{ id: 'stale_acc', name: 'Stale Account', balance: 1 }],
+        transactions: [{ id: 'stale_tx', description: 'Stale LS Entry', amount: 1, accountId: 'stale_acc' }],
+        budgets: [],
+        goals: [],
+        recurring: []
+      }));
+      await idbEngine.delete('meta', 'migration_status');
+    });
+
+    await reloadAndReady(page);
+    const staleCheck = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
       const txs = await idbEngine.getAll('transactions');
-      const existsInIdb = txs.some(t => t.description === 'Resilient Quota Expense');
-
       return {
-        saveSuccess: res.success,
-        persistedToIdb: existsInIdb,
-        status: store.persistenceStatus
+        hasNewerQuotaTx: txs.some(t => t.description === 'Quota Resilient Tx'),
+        hasStaleTx: txs.some(t => t.id === 'stale_tx'),
+        count: txs.length
       };
     });
 
-    assert(s10Result.saveSuccess === true, 'S10.1: Operation succeeded despite localStorage quota failure');
-    assert(s10Result.persistedToIdb === true, 'S10.2: Authoritative IndexedDB received record normally');
-    assert(s10Result.status === 'SAVED', 'S10.3: Durability status is SAVED');
+    assert(staleCheck.hasNewerQuotaTx === true && staleCheck.hasStaleTx === false,
+      `S10.1: Authoritative IndexedDB preserved (${staleCheck.count} txs) and ignored stale localStorage on reload`);
 
     // =========================================================================
-    // SCENARIO 11: Interrupted migration -> verify source data remains intact & recoverable
+    // SCENARIO 11 (Req 7): Import Success & Failure Validation + Atomic Rollback
     // =========================================================================
-    console.log('\n--- Scenario 11: Interrupted Migration -> Source Intact & Recoverable ---');
-    const s11Result = await page.evaluate(async () => {
+    console.log('\n--- Scenario 11 (Req 7): CSV/JSON Import Success, FK Rejection, & Atomic Failure Rollback ---');
+    const importAudit = await page.evaluate(async () => {
+      const { Importer } = await import('./js/data/importer.js');
+      const { store } = await import('./js/core/state.js');
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+
+      const countBefore = (await idbEngine.getAll('transactions')).length;
+
+      // 1. Reject invalid foreign key in CSV without silent reassignment
+      const badCsv = 'Date,Description,Category,Type,Amount,Account\n2026-09-01,Bad FK Row,General,expense,40,UNKNOWN_ACCOUNT_99';
+      const badCsvParsed = Importer.parseCSVText(badCsv, store.getState().accounts);
+
+      // 2. Reject invalid foreign key in JSON backup
+      const badJsonRes = await Importer.restoreBackupObject({
+        accounts: [{ id: 'acc_valid', name: 'Valid', balance: 100 }],
+        transactions: [{ id: 'tx_bad_fk', description: 'Bad', amount: 10, accountId: 'MISSING_ACC' }]
+      });
+
+      // 3. Valid CSV atomic batch import
+      const goodCsv = 'Date,Description,Category,Type,Amount,Account\n2026-09-02,Imported Cloud Bill,Infrastructure,expense,99.00,acc_main_checking\n2026-09-03,Imported Rebate,Income,income,25.00,acc_main_checking';
+      const goodParsed = Importer.parseCSVText(goodCsv, store.getState().accounts);
+      const goodImportRes = goodParsed.valid ? await store.importTransactionsBatchAsync(goodParsed.records) : { success: false };
+
+      // 4. Real IDB abort during CSV batch import must leave workspace uncorrupted
+      const origTx = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = origTx.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
+      };
+      const failCsv = 'Date,Description,Category,Type,Amount,Account\n2026-09-04,Should Rollback CSV,General,expense,12.00,acc_main_checking';
+      const failParsed = Importer.parseCSVText(failCsv, store.getState().accounts);
+      const failImportRes = await store.importTransactionsBatchAsync(failParsed.records);
+      IDBDatabase.prototype.transaction = origTx;
+
+      const txsAfter = await idbEngine.getAll('transactions');
+      return {
+        badCsvRejected: !badCsvParsed.valid,
+        badJsonRejected: badJsonRes.success === false,
+        goodImportSuccess: goodImportRes.success === true && goodImportRes.count === 2,
+        failImportRejected: failImportRes.success === false,
+        idbHasGoodRows: txsAfter.some(t => t.description === 'Imported Cloud Bill') && txsAfter.some(t => t.description === 'Imported Rebate'),
+        idbExcludesFailedRow: !txsAfter.some(t => t.description === 'Should Rollback CSV'),
+        finalCount: txsAfter.length,
+        countBefore
+      };
+    });
+
+    assert(importAudit.badCsvRejected && importAudit.badJsonRejected,
+      'S11.1: Importer rejected unknown account references in CSV and JSON without silent reassignment');
+    assert(importAudit.goodImportSuccess && importAudit.idbHasGoodRows,
+      'S11.2: Valid CSV batch committed atomically to IndexedDB');
+    assert(importAudit.failImportRejected && importAudit.idbExcludesFailedRow && importAudit.finalCount === importAudit.countBefore + 2,
+      'S11.3: Aborted CSV import rolled back cleanly with zero partial workspace corruption');
+
+    // =========================================================================
+    // SCENARIO 12 (Req 14): Export Using IndexedDB-Authoritative Data
+    // =========================================================================
+    console.log('\n--- Scenario 12 (Req 14): Authoritative Backup Export Reads from IndexedDB ---');
+    await reloadAndReady(page);
+    const exportAudit = await page.evaluate(async () => {
+      const { BackupManager } = await import('./js/data/backup.js');
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+
+      // Intentionally poison localStorage cache to prove BackupManager ignores stale localStorage
+      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify({ accounts: [], transactions: [{ id: 'fake_ls', description: 'Fake LS' }] }));
+
+      const backup = await BackupManager.createBackupAsync();
+      const idbTxs = await idbEngine.getAll('transactions');
+      const idbAccs = await idbEngine.getAll('accounts');
+      const idbBudgets = await idbEngine.getAll('budgets');
+
+      return {
+        source: backup.snapshot.authoritativeSource,
+        schemaVersion: backup.snapshot.schemaVersion,
+        matchesTxCount: backup.snapshot.transactions.length === idbTxs.length,
+        matchesAccCount: backup.snapshot.accounts.length === idbAccs.length,
+        matchesBudgetCount: backup.snapshot.budgets.length === idbBudgets.length,
+        includesImportedRow: backup.snapshot.transactions.some(t => t.description === 'Imported Cloud Bill'),
+        excludesFakeLs: !backup.snapshot.transactions.some(t => t.id === 'fake_ls')
+      };
+    });
+
+    assert(exportAudit.source === 'indexeddb' && exportAudit.schemaVersion === 2,
+      'S12.1: Authoritative backup reports schemaVersion 2 and source indexeddb');
+    assert(exportAudit.matchesTxCount && exportAudit.matchesAccCount && exportAudit.matchesBudgetCount,
+      'S12.2: Exported snapshot counts match IndexedDB stores exactly');
+    assert(exportAudit.includesImportedRow && exportAudit.excludesFakeLs,
+      'S12.3: Exported backup reflects real IndexedDB records and ignores stale localStorage');
+
+    // =========================================================================
+    // SCENARIO 13 (Req 13): Actual Migration Transaction Failure, Rollback, & Retry
+    // =========================================================================
+    console.log('\n--- Scenario 13 (Req 13): Real Migration IDB Transaction Abort, Corrupted JSON, & Retry ---');
+    const migrationFailureAudit = await page.evaluate(async () => {
       const { migrationEngine } = await import('./js/data/migration.js');
       const { idbEngine } = await import('./js/data/indexeddb.js');
 
-      // Setup synthetic legacy state
-      const legacyState = {
-        accounts: [{ id: 'leg_acc_1', name: 'Legacy Checking', balance: 1500 }],
-        transactions: [{ id: 'leg_tx_1', description: 'Legacy Rent', amount: 1200, accountId: 'leg_acc_1' }],
-        budgets: [],
-        goals: [],
-        recurring: []
-      };
-      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify(legacyState));
+      // Test 1: Corrupted source JSON aborts cleanly
+      localStorage.setItem('ledgexia_ledgexia_state_v1', '{broken_json:');
+      const corruptRes = await migrationEngine.performMigration();
 
-      // Mock failure during staged ingestion
-      const origPut = idbEngine.put;
-      idbEngine.put = async (storeName, record) => {
-        if (storeName === 'meta' && record.key === 'migration_status') {
-          throw new Error('Simulated network/power cut during migration activation');
+      // Test 2: Valid legacy payload with REAL IDB transaction abort on Stage 5 (transactions+meta promotion)
+      const legacyPayload = {
+        accounts: [{ id: 'mig_acc_1', name: 'Mig Checking', balance: 1500 }],
+        transactions: [
+          { id: 'mig_tx_1', description: 'Mig Rent', amount: 1200, accountId: 'mig_acc_1' },
+          { id: 'mig_tx_orphan', description: 'Orphan Tx', amount: 50, accountId: 'MISSING_MIG_ACC' }
+        ],
+        budgets: [{ id: 'mig_bgt_1', category: 'Food', limit: 200 }],
+        goals: [{ id: 'mig_gol_1', title: 'Mig Goal', targetAmount: 500, currentAmount: 100 }],
+        recurring: [{ id: 'mig_rec_1', name: 'Mig Rec', amount: 15, accountId: 'mig_acc_1' }]
+      };
+      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify(legacyPayload));
+      await idbEngine.delete('meta', 'migration_status');
+      await idbEngine.delete('meta', 'authoritative_store');
+
+      // Abort the 2nd multi-store transaction inside performMigration (Stage 5 promotion) using REAL tx.abort()
+      const origTx = IDBDatabase.prototype.transaction;
+      let txCount = 0;
+      IDBDatabase.prototype.transaction = function(storeNames, mode, ...rest) {
+        const tx = origTx.apply(this, [storeNames, mode, ...rest]);
+        if (mode === 'readwrite' && Array.isArray(storeNames) && storeNames.includes('transactions') && storeNames.includes('meta')) {
+          txCount++;
+          if (txCount === 2) {
+            queueMicrotask(() => { try { tx.abort(); } catch {} });
+          }
         }
-        return origPut.call(idbEngine, storeName, record);
+        return tx;
       };
 
-      const migResult = await migrationEngine.performMigration();
-      idbEngine.put = origPut; // restore
+      const abortedMigRes = await migrationEngine.performMigration();
+      IDBDatabase.prototype.transaction = origTx;
 
-      // Check source data in localStorage
-      const sourceRaw = localStorage.getItem('ledgexia_ledgexia_state_v1');
-      const sourceIntact = sourceRaw !== null && JSON.parse(sourceRaw).accounts.length === 1;
-      const backupExists = localStorage.getItem('ledgexia_migration_backup_v2_pre') !== null;
+      const txsAfterAbort = await idbEngine.getAll('transactions');
+      const statusAfterAbort = await idbEngine.get('meta', 'migration_status');
+      const sourceIntactAfterAbort = localStorage.getItem('ledgexia_ledgexia_state_v1') === JSON.stringify(legacyPayload);
+      const backupIntactAfterAbort = localStorage.getItem('ledgexia_migration_backup_v2_pre') === JSON.stringify(legacyPayload);
+
+      // Test 3: Retry migration cleanly -> must succeed, quarantine orphan, and verify ALL 5 stores directly in IDB
+      const retryRes = await migrationEngine.performMigration();
+      const [accs, txs, bgts, gols, recs, qMeta, migDoneMeta] = await Promise.all([
+        idbEngine.getAll('accounts'),
+        idbEngine.getAll('transactions'),
+        idbEngine.getAll('budgets'),
+        idbEngine.getAll('goals'),
+        idbEngine.getAll('recurring'),
+        idbEngine.get('meta', 'quarantined_orphans'),
+        idbEngine.get('meta', 'migration_status')
+      ]);
 
       return {
-        migrationFailed: (migResult.success === false),
-        sourceIntact,
-        backupExists,
-        rolledBack: migResult.rolledBack
+        corruptFailed: corruptRes.success === false,
+        abortedFailed: abortedMigRes.success === false && abortedMigRes.rolledBack === true,
+        stagedClearedOnAbort: txsAfterAbort.length === 0,
+        statusMarkedFailed: statusAfterAbort?.value === 'FAILED',
+        sourceIntactAfterAbort,
+        backupIntactAfterAbort,
+        retrySuccess: retryRes.success === true,
+        idbCounts: {
+          accounts: accs.length,
+          transactions: txs.length,
+          budgets: bgts.length,
+          goals: gols.length,
+          recurring: recs.length
+        },
+        orphanQuarantined: qMeta?.count === 1 && !txs.some(t => t.id === 'mig_tx_orphan'),
+        completedMetaSet: migDoneMeta?.value === 'COMPLETED'
       };
     });
 
-    assert(s11Result.migrationFailed === true, 'S11.1: Interrupted migration cleanly reported failure');
-    assert(s11Result.sourceIntact === true, 'S11.2: Source financial data completely intact in localStorage');
-    assert(s11Result.backupExists === true, 'S11.3: Pre-migration safety snapshot exists');
-    assert(s11Result.rolledBack === true, 'S11.4: Migration rolled back staged state');
+    assert(migrationFailureAudit.corruptFailed === true, 'S13.1: Corrupted JSON migration input rejected cleanly');
+    assert(migrationFailureAudit.abortedFailed && migrationFailureAudit.stagedClearedOnAbort && migrationFailureAudit.statusMarkedFailed,
+      'S13.2: Real IDB migration transaction abort rolled back staging stores and recorded FAILED status');
+    assert(migrationFailureAudit.sourceIntactAfterAbort && migrationFailureAudit.backupIntactAfterAbort,
+      'S13.3: Source data and verified backup snapshot remained 100% intact after aborted migration');
+    assert(migrationFailureAudit.retrySuccess &&
+      migrationFailureAudit.idbCounts.accounts === 1 &&
+      migrationFailureAudit.idbCounts.transactions === 1 &&
+      migrationFailureAudit.idbCounts.budgets === 1 &&
+      migrationFailureAudit.idbCounts.goals === 1 &&
+      migrationFailureAudit.idbCounts.recurring === 1,
+      'S13.4: Migration retry succeeded and actual IndexedDB counts verified across all 5 stores');
+    assert(migrationFailureAudit.orphanQuarantined && migrationFailureAudit.completedMetaSet,
+      'S13.5: Orphan transaction quarantined into meta and COMPLETED status committed');
 
     // =========================================================================
-    // SCENARIO 12: Repeat migration -> verify no duplicate records created
+    // SCENARIO 14 (Req 15): Recovery After Interrupted Operation + Relational Account Guard
     // =========================================================================
-    console.log('\n--- Scenario 12: Repeat Migration -> Zero Duplication ---');
-    const s12Result = await page.evaluate(async () => {
-      const { migrationEngine } = await import('./js/data/migration.js');
+    console.log('\n--- Scenario 14 (Req 15): Recovery After Interrupted Operation & Account Guard ---');
+    const recoveryAudit = await page.evaluate(async () => {
+      const { store } = await import('./js/core/state.js');
       const { idbEngine } = await import('./js/data/indexeddb.js');
 
-      // Clear meta migration_status so performMigration runs
-      await idbEngine.delete('meta', 'migration_status');
+      // Re-sync store state from IDB accounts/transactions
+      store.setState({
+        accounts: await idbEngine.getAll('accounts'),
+        transactions: await idbEngine.getAll('transactions'),
+        budgets: await idbEngine.getAll('budgets'),
+        goals: await idbEngine.getAll('goals'),
+        recurring: await idbEngine.getAll('recurring')
+      }, false);
 
-      const legacyState = {
-        accounts: [{ id: 'dup_acc_1', name: 'Dup Checking', balance: 500 }],
-        transactions: [
-          { id: 'dup_tx_1', description: 'Dup Expense', amount: 50, accountId: 'dup_acc_1' }
-        ],
-        budgets: [],
-        goals: [],
-        recurring: []
+      // 1. Account deletion with dependent transaction OR recurring must fail cleanly
+      const delGuardRes = await store.deleteAccountAsync('mig_acc_1');
+
+      // 2. Abort one write, then verify subsequent valid write succeeds & recovers HEALTHY status
+      const origTx = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function(...args) {
+        const tx = origTx.apply(this, args);
+        queueMicrotask(() => { try { tx.abort(); } catch {} });
+        return tx;
       };
-      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify(legacyState));
+      const failWrite = await store.addTransactionAsync({ description: 'Interrupted Tx', amount: 50, type: 'expense', accountId: 'mig_acc_1' });
+      IDBDatabase.prototype.transaction = origTx;
 
-      // Run migration 1
-      await migrationEngine.performMigration();
-      const count1 = (await idbEngine.getAll('transactions')).length;
-
-      // Run migration 2
-      await idbEngine.delete('meta', 'migration_status');
-      await migrationEngine.performMigration();
-      const count2 = (await idbEngine.getAll('transactions')).length;
-
-      return { count1, count2 };
-    });
-
-    assert(s12Result.count1 === s12Result.count2,
-      `S12.1: Repeated migration created zero duplicate records (Run 1: ${s12Result.count1}, Run 2: ${s12Result.count2})`);
-
-    // =========================================================================
-    // SCENARIO 13: Migration with invalid accountId -> orphan quarantined
-    // =========================================================================
-    console.log('\n--- Scenario 13: Invalid Relationship -> Quarantine Orphan ---');
-    const s13Result = await page.evaluate(async () => {
-      const { migrationEngine } = await import('./js/data/migration.js');
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-
-      await idbEngine.delete('meta', 'migration_status');
-      const corruptState = {
-        accounts: [{ id: 'valid_acc_1', name: 'Valid Checking', balance: 1000 }],
-        transactions: [
-          { id: 'valid_tx_1', description: 'Valid Tx', amount: 100, accountId: 'valid_acc_1' },
-          { id: 'orphan_tx_2', description: 'Orphaned Tx Missing Account', amount: 50, accountId: 'NONEXISTENT_ACC' }
-        ],
-        budgets: [],
-        goals: [],
-        recurring: []
-      };
-      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify(corruptState));
-
-      const migRes = await migrationEngine.performMigration();
-      const activeTxs = await idbEngine.getAll('transactions');
-      const quarantinedMeta = await idbEngine.get('meta', 'quarantined_orphans');
+      const recoverWrite = await store.addTransactionAsync({ description: 'Recovered Tx', amount: 30, type: 'expense', accountId: 'mig_acc_1', account: 'Mig Checking' });
+      const idbTxs = await idbEngine.getAll('transactions');
 
       return {
-        quarantinedCount: migRes.quarantinedCount,
-        hasOrphanInActive: activeTxs.some(t => t.id === 'orphan_tx_2'),
-        quarantineMetaExists: Boolean(quarantinedMeta && quarantinedMeta.records?.length === 1)
+        delGuardRejected: delGuardRes.success === false,
+        failWriteRejected: failWrite.success === false,
+        recoverWriteSucceeded: recoverWrite.success === true,
+        statusRecovered: store.persistenceStatus === 'SAVED',
+        healthRecovered: idbEngine.getHealth().status === 'HEALTHY',
+        idbHasRecoveredOnly: idbTxs.some(t => t.description === 'Recovered Tx') && !idbTxs.some(t => t.description === 'Interrupted Tx')
       };
     });
 
-    assert(s13Result.quarantinedCount === 1, 'S13.1: Exactly 1 orphan detected and quarantined');
-    assert(s13Result.hasOrphanInActive === false, 'S13.2: Orphan excluded from active transactions ledger');
-    assert(s13Result.quarantineMetaExists === true, 'S13.3: Orphan preserved in metadata quarantine for review');
+    assert(recoveryAudit.delGuardRejected === true, 'S14.1: Account with dependent transactions/recurring safely blocked from deletion');
+    assert(recoveryAudit.failWriteRejected && recoveryAudit.recoverWriteSucceeded,
+      'S14.2: Subsequent write succeeded cleanly after interrupted operation');
+    assert(recoveryAudit.statusRecovered && recoveryAudit.healthRecovered && recoveryAudit.idbHasRecoveredOnly,
+      'S14.3: Store status (SAVED), IDB health (HEALTHY), and IndexedDB state recovered cleanly');
 
     // =========================================================================
-    // SCENARIO 14: Verify entity counts match source after migration
+    // SCENARIO 15 (Req 15): Database Close, Reopen, and Reload Survival
     // =========================================================================
-    console.log('\n--- Scenario 14: Entity Count Verification ---');
-    const s14Result = await page.evaluate(async () => {
-      const { migrationEngine } = await import('./js/data/migration.js');
+    console.log('\n--- Scenario 15: Physical Database Close, Reopen & Final Reload Preservation ---');
+    const closeReopen = await page.evaluate(async () => {
       const { idbEngine } = await import('./js/data/indexeddb.js');
-
-      await idbEngine.delete('meta', 'migration_status');
-      const fullState = {
-        accounts: [
-          { id: 'acc_a', name: 'A', balance: 100 },
-          { id: 'acc_b', name: 'B', balance: 200 }
-        ],
-        transactions: [
-          { id: 'tx_a', description: 'Tx A', amount: 10, accountId: 'acc_a' },
-          { id: 'tx_b', description: 'Tx B', amount: 20, accountId: 'acc_b' }
-        ],
-        budgets: [
-          { id: 'bgt_a', category: 'Food', limit: 100 }
-        ],
-        goals: [
-          { id: 'goal_a', name: 'Goal A', targetAmount: 500, currentAmount: 100 }
-        ],
-        recurring: [
-          { id: 'rec_a', name: 'Rec A', amount: 15 }
-        ]
-      };
-      localStorage.setItem('ledgexia_ledgexia_state_v1', JSON.stringify(fullState));
-
-      const res = await migrationEngine.performMigration();
-      return {
-        reported: res.count,
-        expected: {
-          accounts: 2,
-          transactions: 2,
-          budgets: 1,
-          goals: 1,
-          recurring: 1
-        }
-      };
-    });
-
-    assert(s14Result.reported.accounts === s14Result.expected.accounts, 'S14.1: Accounts count verified: 2');
-    assert(s14Result.reported.transactions === s14Result.expected.transactions, 'S14.2: Transactions count verified: 2');
-    assert(s14Result.reported.budgets === s14Result.expected.budgets, 'S14.3: Budgets count verified: 1');
-    assert(s14Result.reported.goals === s14Result.expected.goals, 'S14.4: Goals count verified: 1');
-    assert(s14Result.reported.recurring === s14Result.expected.recurring, 'S14.5: Recurring count verified: 1');
-
-    // =========================================================================
-    // SCENARIO 15: Verify database close and reopen preserves all data
-    // =========================================================================
-    console.log('\n--- Scenario 15: Database Close and Reopen Data Preservation ---');
-    const s15Result = await page.evaluate(async () => {
-      const { idbEngine } = await import('./js/data/indexeddb.js');
-
-      // Count before close
       const beforeTxs = await idbEngine.getAll('transactions');
-      const beforeAccounts = await idbEngine.getAll('accounts');
-
-      // Physically close connection
+      const beforeAccs = await idbEngine.getAll('accounts');
       idbEngine.close();
-
-      // Reopen connection and verify counts
       const afterTxs = await idbEngine.getAll('transactions');
-      const afterAccounts = await idbEngine.getAll('accounts');
-
+      const afterAccs = await idbEngine.getAll('accounts');
       return {
-        txPreserved: (beforeTxs.length === afterTxs.length && beforeTxs.length > 0),
-        accPreserved: (beforeAccounts.length === afterAccounts.length && beforeAccounts.length > 0)
+        txMatch: beforeTxs.length === afterTxs.length && afterTxs.some(t => t.description === 'Recovered Tx'),
+        accMatch: beforeAccs.length === afterAccs.length && afterAccs.length > 0
       };
     });
 
-    assert(s15Result.txPreserved === true, 'S15.1: All transactions preserved across physical database close and reopen');
-    assert(s15Result.accPreserved === true, 'S15.2: All accounts preserved across physical database close and reopen');
+    await reloadAndReady(page);
+    const postReloadRecovered = await page.evaluate(async () => {
+      const { idbEngine } = await import('./js/data/indexeddb.js');
+      const txs = await idbEngine.getAll('transactions');
+      return txs.some(t => t.description === 'Recovered Tx');
+    });
+
+    assert(closeReopen.txMatch && closeReopen.accMatch, 'S15.1: All records preserved across physical idbEngine.close() and reopen');
+    assert(postReloadRecovered === true, 'S15.2: Recovered transaction survived final full page reload');
 
     console.log(`\n======================================================`);
     console.log(`[Real IDB Persistence Suite Summary] ${passed} Passed, ${failed} Failed.`);

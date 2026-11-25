@@ -115,29 +115,43 @@ export class AccountsFeature {
     const form = document.getElementById('account-form');
     if (!form) return;
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('account-id')?.value;
       const name = document.getElementById('account-name')?.value.trim();
       const type = document.getElementById('account-type')?.value;
       const balance = parseFloat(document.getElementById('account-balance')?.value) || 0;
       const mask = document.getElementById('account-mask')?.value.trim();
+      const submitBtn = document.getElementById('save-account-btn');
 
       if (!name) {
         Toast.show({ type: 'warning', title: 'Input Required', message: 'Please enter an account name.' });
         return;
       }
 
-      if (id) {
-        store.editAccount(id, { name, type, balance, accountNumber: mask ? `•••• ${mask}` : undefined });
-      } else {
-        store.addAccount({ name, type, balance, mask });
-      }
+      if (submitBtn) submitBtn.disabled = true;
+      const result = id
+        ? await store.editAccountAsync(id, { name, type, balance, accountNumber: mask ? `•••• ${mask}` : undefined })
+        : await store.addAccountAsync({ name, type, balance, mask });
+      if (submitBtn) submitBtn.disabled = false;
 
-      form.reset();
-      const modal = document.getElementById('account-modal');
-      if (modal && typeof modal.close === 'function') {
-        modal.close();
+      if (result && result.success) {
+        form.reset();
+        const modal = document.getElementById('account-modal');
+        if (modal && typeof modal.close === 'function') {
+          modal.close();
+        }
+        Toast.show({
+          type: 'success',
+          title: id ? 'Account Updated' : 'Account Connected',
+          message: `Committed "${name}" to IndexedDB.`
+        });
+      } else {
+        Toast.show({
+          type: 'error',
+          title: 'Account Save Failed',
+          message: result?.error || 'Failed to persist account to IndexedDB.'
+        });
       }
     });
   }

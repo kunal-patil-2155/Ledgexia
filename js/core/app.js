@@ -121,10 +121,17 @@ class Application {
             store.setState(merged, false);
           }
         } else {
-          // First run: load initial seed demo data and initialize IndexedDB
+          // First run: load initial seed demo data, persist synchronously, and mark IDB initialized
           const demoData = await loadDemoData();
           const initialPayload = { ...demoData, settings: { ...(demoData.settings || {}), ...savedPreferences } };
-          store.setState(initialPayload, true);
+          const initRes = await store.setState(initialPayload, true);
+          if (initRes && initRes.success) {
+            try {
+              await migrationEngine.markInitialized('fresh_install');
+            } catch (markErr) {
+              console.warn('[Ledgexia] Failed to mark fresh install metadata:', markErr.message);
+            }
+          }
           storage.setData('workspace_initialized', true);
         }
       }
@@ -274,6 +281,11 @@ class Application {
         TransactionsFeature.openAddModal();
       },
 
+      'edit-transaction-record': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) TransactionsFeature.openEditModal(id);
+      },
+
       'delete-transaction-record': (el) => {
         const id = el.getAttribute('data-id');
         if (id) TransactionsFeature.promptDelete(id);
@@ -291,7 +303,8 @@ class Application {
         input.click();
       },
 
-      'export-ledger': () => {
+      'export-ledger': async () => {
+        await store.waitForPersistence();
         const state = store.getState();
         const csvText = Exporter.toCSV(state.transactions || []);
         const timestamp = new Date().toISOString().split('T')[0];
@@ -362,9 +375,13 @@ class Application {
         else BudgetsFeature.openCreateModal();
       },
 
-      'delete-budget-record': (el) => {
+      'delete-budget-record': async (el) => {
         const id = el.getAttribute('data-id');
-        if (id) store.deleteBudget(id);
+        if (!id) return;
+        const res = await store.deleteBudgetAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'warning', title: 'Budget Deleted', message: 'Budget permanently removed from IndexedDB.' }
+          : { type: 'error', title: 'Delete Failed', message: res?.error || 'Could not delete budget.' });
       },
 
       'view-budget-detail': (el) => {
@@ -393,9 +410,13 @@ class Application {
         GoalsFeature.openCreateModal();
       },
 
-      'delete-goal-record': (el) => {
+      'delete-goal-record': async (el) => {
         const id = el.getAttribute('data-id');
-        if (id) store.deleteGoal(id);
+        if (!id) return;
+        const res = await store.deleteGoalAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'warning', title: 'Goal Deleted', message: 'Goal permanently removed from IndexedDB.' }
+          : { type: 'error', title: 'Delete Failed', message: res?.error || 'Could not delete goal.' });
       },
 
       'view-goal-detail': (el) => {
@@ -451,10 +472,14 @@ class Application {
         });
       },
 
-      'export-analytics': () => {
-        const backup = BackupManager.createBackup();
-        Exporter.downloadFile(backup.payload, `ledgexia-analytics-${new Date().toISOString().split('T')[0]}.json`, 'application/json');
-        Toast.show({ type: 'success', title: 'Analytics Model Exported', message: 'Downloaded financial analytics snapshot.' });
+      'export-analytics': async () => {
+        try {
+          const backup = await BackupManager.createBackupAsync();
+          Exporter.downloadFile(backup.payload, `ledgexia-analytics-${new Date().toISOString().split('T')[0]}.json`, 'application/json');
+          Toast.show({ type: 'success', title: 'Analytics Model Exported', message: 'Downloaded authoritative IndexedDB analytics snapshot.' });
+        } catch (err) {
+          Toast.show({ type: 'error', title: 'Export Failed', message: err.message });
+        }
       },
 
       'open-analytics-intelligence': () => {
@@ -533,9 +558,13 @@ class Application {
         if (id) AccountsFeature.openEditModal(id);
       },
 
-      'delete-account': (el) => {
+      'delete-account': async (el) => {
         const id = el.getAttribute('data-id');
-        if (id) store.deleteAccount(id);
+        if (!id) return;
+        const res = await store.deleteAccountAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'warning', title: 'Account Disconnected', message: 'Account removed from IndexedDB.' }
+          : { type: 'error', title: 'Cannot Delete Account', message: res?.error || 'Could not delete account.' });
       },
 
       'filter-accounts': (el) => {
@@ -555,14 +584,22 @@ class Application {
         if (id) RecurringFeature.openEditModal(id);
       },
 
-      'delete-recurring': (el) => {
+      'delete-recurring': async (el) => {
         const id = el.getAttribute('data-id');
-        if (id) store.deleteRecurring(id);
+        if (!id) return;
+        const res = await store.deleteRecurringAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'warning', title: 'Recurring Deleted', message: 'Recurring schedule removed from IndexedDB.' }
+          : { type: 'error', title: 'Delete Failed', message: res?.error || 'Could not delete recurring rule.' });
       },
 
-      'toggle-recurring': (el) => {
+      'toggle-recurring': async (el) => {
         const id = el.getAttribute('data-id');
-        if (id) store.toggleRecurringStatus(id);
+        if (!id) return;
+        const res = await store.toggleRecurringStatusAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'info', title: 'Schedule Updated', message: `Recurring schedule committed (${res.recurring?.status || 'updated'}).` }
+          : { type: 'error', title: 'Update Failed', message: res?.error || 'Could not persist status change.' });
       },
 
       'filter-recurring': (el) => {
@@ -624,14 +661,22 @@ class Application {
     });
   }
 
-  executeBackupExport() {
-    const backup = BackupManager.createBackup();
-    Exporter.downloadFile(backup.payload, backup.filename, 'application/json');
-    Toast.show({
-      type: 'success',
-      title: 'Backup Snapshot Exported',
-      message: `Saved local backup: ${backup.filename}`
-    });
+  async executeBackupExport() {
+    try {
+      const backup = await BackupManager.createBackupAsync();
+      Exporter.downloadFile(backup.payload, backup.filename, 'application/json');
+      Toast.show({
+        type: 'success',
+        title: 'Backup Snapshot Exported',
+        message: `Saved authoritative IndexedDB backup: ${backup.filename}`
+      });
+    } catch (err) {
+      Toast.show({
+        type: 'error',
+        title: 'Backup Export Failed',
+        message: err.message || 'Could not export authoritative IndexedDB snapshot.'
+      });
+    }
   }
 
   attachKeyboardShortcuts() {
