@@ -3,6 +3,8 @@
  * Holistic 0-100 wellness index evaluating savings rate, emergency runway, debt ratio, and budget adherence.
  */
 
+import { getJournalDerivedAccountBalance } from '../accounting/journal-engine.js';
+
 export class HealthScoreEngine {
   /**
    * Evaluate health metrics deterministically
@@ -14,6 +16,8 @@ export class HealthScoreEngine {
     const accounts = state.accounts || [];
     const budgets = state.budgets || [];
     const recurring = state.recurring || [];
+    const useDerived = state.accountingConfig?.derivedBalancesEnabled === true && Array.isArray(state.journalEntries);
+    const defaultCurrency = state.settings?.currency || 'USD';
 
     // 1. Calculate Income & Expense
     let income = 0;
@@ -39,7 +43,9 @@ export class HealthScoreEngine {
     let liquidCash = 0;
 
     accounts.forEach(acc => {
-      const bal = parseFloat(acc.balance) || 0;
+      const bal = useDerived
+        ? getJournalDerivedAccountBalance(acc, state.journalEntries, state.chartOfAccounts || [], defaultCurrency)
+        : (parseFloat(acc.balance) || 0);
       if (acc.type === 'credit' || acc.type === 'loan') {
         totalLiabilities += bal;
       } else {

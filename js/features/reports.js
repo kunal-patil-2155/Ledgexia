@@ -6,7 +6,10 @@
 import { store } from '../core/state.js';
 import { Toast } from '../components/toast.js';
 import { CurrencyUtil } from '../utils/currency.js';
+import { FormatUtil } from '../utils/formatting.js';
 import { Exporter } from '../data/exporter.js';
+import { formatMinorDecimal } from '../accounting/minor-units.js';
+import { reconcileWorkspace } from '../accounting/reconciliation.js';
 
 export class ReportsFeature {
   static init() {
@@ -20,6 +23,45 @@ export class ReportsFeature {
     if (!container) return;
 
     const state = store.getState();
+    if (this.reportType === 'trialbalance') {
+      const report = state.reconciliationReport || reconcileWorkspace(state);
+      const tbList = report.summary?.trialBalanceCurrencies || [];
+      container.innerHTML = `
+        <div class="card p-4">
+          <div class="flex justify-between items-center mb-3">
+            <h4 class="font-bold text-base">Double-Entry Trial Balance & Reconciliation (${FormatUtil.escapeHTML(this.reportPeriod)})</h4>
+            <span class="badge ${report.overallStatus === 'PASSED' ? 'badge-success' : 'badge-danger'}">${FormatUtil.escapeHTML(report.overallStatus)}</span>
+          </div>
+          <div class="mb-3 text-xs text-muted">
+            ${tbList.map(tb => `<span class="badge badge-subtle mr-2">${FormatUtil.escapeHTML(tb.currency)}: Debits ${formatMinorDecimal(tb.debitMinor, tb.currency)} == Credits ${formatMinorDecimal(tb.creditMinor, tb.currency)}</span>`).join('')}
+          </div>
+          <table class="data-table mb-2">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th class="text-right">Stored</th>
+                <th class="text-right">Derived</th>
+                <th class="text-right">Difference</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(report.accounts || []).map(a => `
+                <tr>
+                  <td>${FormatUtil.escapeHTML(a.accountName)} (${FormatUtil.escapeHTML(a.currency)})</td>
+                  <td class="text-right font-mono">${CurrencyUtil.format(a.existingBalance, a.currency)}</td>
+                  <td class="text-right font-mono">${CurrencyUtil.format(a.journalDerivedBalance, a.currency)}</td>
+                  <td class="text-right font-mono">${CurrencyUtil.format(a.difference, a.currency)}</td>
+                  <td><span class="badge ${a.status === 'MATCHED' ? 'badge-success' : 'badge-danger'}">${FormatUtil.escapeHTML(a.status)}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      return;
+    }
+
     const currency = state.settings.currency || 'USD';
     const allTransactions = state.transactions || [];
     const transactions = allTransactions.filter(tx => {

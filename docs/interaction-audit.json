@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-25T07:26:44.296Z",
+  "timestamp": "2026-12-08T12:49:50.299Z",
   "browserRuntime": "Node.js / Chrome V8 Telemetry Engine",
   "serverUrl": "http://127.0.0.1:8085",
   "status": "CERTIFIED",
@@ -62,16 +62,44 @@
     "toggle-forecast-horizon",
     "view-projections",
     "filter-chart-period",
-    "toggle-chart-mode"
+    "toggle-chart-mode",
+    "open-rules-manager",
+    "run-reconciliation",
+    "switch-accounting-tab",
+    "switch-ledger-view",
+    "toggle-derived-balances",
+    "execute-recurring-occurrence",
+    "cancel-recurring",
+    "add-liability",
+    "record-liability-payment",
+    "view-liability-history",
+    "settle-liability",
+    "archive-liability",
+    "create-emi-schedule",
+    "record-emi-payment",
+    "view-emi-detail",
+    "pause-emi",
+    "resume-emi",
+    "cancel-emi",
+    "add-investment",
+    "update-investment-valuation",
+    "close-investment",
+    "add-other-asset",
+    "capture-nw-snapshot"
   ],
   "usedActions": [
     "add-goal",
+    "add-investment",
+    "add-liability",
+    "add-other-asset",
     "add-transaction",
     "analytics-change-chart",
     "analytics-change-period",
     "budget-period-select",
+    "capture-nw-snapshot",
     "clear-search",
     "create-budget",
+    "create-emi-schedule",
     "dismiss-all-notifications",
     "export-analytics",
     "export-backup",
@@ -92,6 +120,7 @@
     "open-analytics-intelligence",
     "open-notifications",
     "open-quick-actions",
+    "open-rules-manager",
     "open-search",
     "open-simulator-modal",
     "prev-page",
@@ -103,9 +132,13 @@
     "report-type-select",
     "reset-settings",
     "reset-simulation",
+    "run-reconciliation",
     "save-settings",
     "settings-nav-tab",
+    "switch-accounting-tab",
+    "switch-ledger-view",
     "toggle-chart-mode",
+    "toggle-derived-balances",
     "toggle-forecast-horizon",
     "toggle-sidebar",
     "toggle-theme",
@@ -125,7 +158,20 @@
     "delete-account",
     "edit-recurring",
     "delete-recurring",
-    "toggle-recurring"
+    "toggle-recurring",
+    "execute-recurring-occurrence",
+    "cancel-recurring",
+    "record-liability-payment",
+    "view-liability-history",
+    "settle-liability",
+    "archive-liability",
+    "record-emi-payment",
+    "view-emi-detail",
+    "pause-emi",
+    "resume-emi",
+    "cancel-emi",
+    "update-investment-valuation",
+    "close-investment"
   ],
   "unregisteredUsedActions": [],
   "pages": {
@@ -141,8 +187,8 @@
       "inlineOnClick": 0
     },
     "accounts.html": {
-      "buttons": 12,
-      "actionButtons": 8,
+      "buttons": 17,
+      "actionButtons": 13,
       "componentButtons": 4,
       "deadButtons": 0,
       "links": 17,
@@ -152,8 +198,8 @@
       "inlineOnClick": 0
     },
     "transactions.html": {
-      "buttons": 16,
-      "actionButtons": 12,
+      "buttons": 19,
+      "actionButtons": 15,
       "componentButtons": 4,
       "deadButtons": 0,
       "links": 17,
@@ -192,6 +238,61 @@
       "links": 17,
       "brokenLinks": 0,
       "forms": 8,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "liabilities.html": {
+      "buttons": 1,
+      "actionButtons": 1,
+      "componentButtons": 0,
+      "deadButtons": 0,
+      "links": 12,
+      "brokenLinks": 0,
+      "forms": 0,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "emi.html": {
+      "buttons": 1,
+      "actionButtons": 1,
+      "componentButtons": 0,
+      "deadButtons": 0,
+      "links": 13,
+      "brokenLinks": 0,
+      "forms": 0,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "repayment.html": {
+      "buttons": 0,
+      "actionButtons": 0,
+      "componentButtons": 0,
+      "deadButtons": 0,
+      "links": 14,
+      "brokenLinks": 0,
+      "forms": 4,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "investments.html": {
+      "buttons": 1,
+      "actionButtons": 1,
+      "componentButtons": 0,
+      "deadButtons": 0,
+      "links": 13,
+      "brokenLinks": 0,
+      "forms": 0,
+      "unhandledActions": 0,
+      "inlineOnClick": 0
+    },
+    "net-worth.html": {
+      "buttons": 2,
+      "actionButtons": 2,
+      "componentButtons": 0,
+      "deadButtons": 0,
+      "links": 13,
+      "brokenLinks": 0,
+      "forms": 0,
       "unhandledActions": 0,
       "inlineOnClick": 0
     },
@@ -241,13 +342,13 @@
     }
   },
   "totals": {
-    "totalButtons": 153,
-    "actionButtons": 109,
+    "totalButtons": 166,
+    "actionButtons": 122,
     "componentButtons": 44,
     "deadButtons": 0,
-    "totalLinks": 172,
+    "totalLinks": 237,
     "brokenLinks": 0,
-    "totalForms": 35,
+    "totalForms": 39,
     "unhandledActions": 0,
     "inlineOnClick": 0,
     "hashLinks": 0,
@@ -466,6 +567,41 @@
     },
     {
       "page": "accounts.html",
+      "text": "Reconciliation",
+      "action": "switch-accounting-tab",
+      "handler": "actionDispatcher.handlers['switch-accounting-tab']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Chart of Accounts",
+      "action": "switch-accounting-tab",
+      "handler": "actionDispatcher.handlers['switch-accounting-tab']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Journal Ledger",
+      "action": "switch-accounting-tab",
+      "handler": "actionDispatcher.handlers['switch-accounting-tab']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Run Reconciliation",
+      "action": "run-reconciliation",
+      "handler": "actionDispatcher.handlers['run-reconciliation']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
+      "text": "Enable Stage 3 Derived Balances",
+      "action": "toggle-derived-balances",
+      "handler": "actionDispatcher.handlers['toggle-derived-balances']",
+      "result": "PASS"
+    },
+    {
+      "page": "accounts.html",
       "text": "Close / Action",
       "action": "N/A",
       "handler": "Modal.close()",
@@ -543,6 +679,13 @@
     },
     {
       "page": "transactions.html",
+      "text": "⚡ Rules",
+      "action": "open-rules-manager",
+      "handler": "actionDispatcher.handlers['open-rules-manager']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
       "text": "Import CSV",
       "action": "import-csv",
       "handler": "actionDispatcher.handlers['import-csv']",
@@ -553,6 +696,20 @@
       "text": "Export CSV",
       "action": "export-ledger",
       "handler": "actionDispatcher.handlers['export-ledger']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "All Records",
+      "action": "switch-ledger-view",
+      "handler": "actionDispatcher.handlers['switch-ledger-view']",
+      "result": "PASS"
+    },
+    {
+      "page": "transactions.html",
+      "text": "Review Inbox",
+      "action": "switch-ledger-view",
+      "handler": "actionDispatcher.handlers['switch-ledger-view']",
       "result": "PASS"
     },
     {
@@ -875,6 +1032,41 @@
       "text": "Dismiss All",
       "action": "dismiss-all-notifications",
       "handler": "actionDispatcher.handlers['dismiss-all-notifications']",
+      "result": "PASS"
+    },
+    {
+      "page": "liabilities.html",
+      "text": "+ Add Liability",
+      "action": "add-liability",
+      "handler": "actionDispatcher.handlers['add-liability']",
+      "result": "PASS"
+    },
+    {
+      "page": "emi.html",
+      "text": "+ Create EMI Schedule",
+      "action": "create-emi-schedule",
+      "handler": "actionDispatcher.handlers['create-emi-schedule']",
+      "result": "PASS"
+    },
+    {
+      "page": "investments.html",
+      "text": "+ Add Investment",
+      "action": "add-investment",
+      "handler": "actionDispatcher.handlers['add-investment']",
+      "result": "PASS"
+    },
+    {
+      "page": "net-worth.html",
+      "text": "+ Add Other Asset",
+      "action": "add-other-asset",
+      "handler": "actionDispatcher.handlers['add-other-asset']",
+      "result": "PASS"
+    },
+    {
+      "page": "net-worth.html",
+      "text": "+ Capture Snapshot",
+      "action": "capture-nw-snapshot",
+      "handler": "actionDispatcher.handlers['capture-nw-snapshot']",
       "result": "PASS"
     },
     {

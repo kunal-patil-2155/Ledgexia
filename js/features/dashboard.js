@@ -4,6 +4,9 @@
  */
 
 import { store } from '../core/state.js';
+import { idbEngine } from '../data/indexeddb.js';
+import { LiabilityEngine } from './liabilities/liability-engine.js';
+import { EmiEngine } from './emi/emi-engine.js';
 import { HealthScoreEngine } from '../intelligence/health-score.js';
 import { CurrencyUtil } from '../utils/currency.js';
 import { FormatUtil } from '../utils/formatting.js';
@@ -11,8 +14,31 @@ import { ChartComponent } from '../components/chart.js';
 
 export class DashboardFeature {
   static init() {
+    this._liabilitySummaryByCurrency = {};
+    this._emiSummaryByCurrency = {};
+    this._hasE2Liabilities = false;
     this.render();
-    store.subscribe(() => this.render());
+    this.refreshLiabilitiesSummary();
+    store.subscribe(() => {
+      this.render();
+      this.refreshLiabilitiesSummary();
+    });
+  }
+
+  static async refreshLiabilitiesSummary() {
+    try {
+      if (!idbEngine.isAvailable()) return;
+      const [liabs, pays, emiScheds, emiInsts] = await Promise.all([
+        idbEngine.getAll('liabilities'),
+        idbEngine.getAll('liability_payments'),
+        idbEngine.getAll('emi_schedules'),
+        idbEngine.getAll('emi_installments')
+      ]);
+      this._hasE2Liabilities = Array.isArray(liabs) && liabs.some(l => l.status !== 'archived');
+      this._liabilitySummaryByCurrency = LiabilityEngine.computeSummary(liabs || [], pays || []);
+      this._emiSummaryByCurrency = EmiEngine.computeSummary(emiScheds || [], emiInsts || []);
+      this.render();
+    } catch {}
   }
 
   static render() {
@@ -28,9 +54,11 @@ export class DashboardFeature {
     let liquidBalance = 0;
 
     accounts.forEach(acc => {
-      const bal = parseFloat(acc.balance) || 0;
+      const bal = store.getAccountDisplayBalance(acc);
       if (acc.type === 'credit' || acc.type === 'loan') {
-        totalLiabilities += bal;
+        if (!this._hasE2Liabilities) {
+          totalLiabilities += bal;
+        }
       } else {
         totalAssets += bal;
         if (acc.type === 'checking' || acc.type === 'savings' || acc.type === 'cash') {
@@ -38,6 +66,11 @@ export class DashboardFeature {
         }
       }
     });
+
+    const curLiabSummary = (this._liabilitySummaryByCurrency || {})[currency] || null;
+    if (this._hasE2Liabilities && curLiabSummary) {
+      totalLiabilities = (curLiabSummary.totalOutstandingMinor || 0) / 100;
+    }
 
     const netWorth = totalAssets - totalLiabilities;
 
@@ -83,7 +116,7 @@ export class DashboardFeature {
       } else {
         accountsListEl.innerHTML = accounts.map(acc => {
           const isLiability = acc.type === 'credit' || acc.type === 'loan';
-          const bal = parseFloat(acc.balance) || 0;
+          const bal = store.getAccountDisplayBalance(acc);
           return `
             <div class="flex items-center justify-between">
               <div>

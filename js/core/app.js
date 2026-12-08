@@ -22,6 +22,8 @@ import { Importer } from '../data/importer.js';
 import { loadDemoData } from '../data/demo-data.js';
 import { idbEngine } from '../data/indexeddb.js';
 import { migrationEngine } from '../data/migration.js';
+import { getEffectiveJournalStatus } from '../accounting/journal-engine.js';
+import { FormatUtil } from '../utils/formatting.js';
 
 // Feature Controllers
 import { TransactionsFeature } from '../features/transactions.js';
@@ -32,7 +34,13 @@ import { AnalyticsFeature } from '../features/analytics.js';
 import { ReportsFeature } from '../features/reports.js';
 import { AccountsFeature } from '../features/accounts.js';
 import { RecurringFeature } from '../features/recurring.js';
+import { LiabilitiesFeature } from '../features/liabilities.js';
+import { EmiFeature } from '../features/emi/emi.js';
+import { RepaymentFeature } from '../features/repayment/repayment.js';
+import { InvestmentsFeature } from '../features/investments/investments.js';
+import { NetWorthFeature } from '../features/networth/net-worth.js';
 import { IntelligenceFeature } from '../features/intelligence.js';
+import { RulesFeature } from '../features/rules.js';
 
 class Application {
   constructor() {
@@ -90,27 +98,95 @@ class Application {
       const isInitialized = storage.getData('workspace_initialized');
 
       // Check and execute zero-loss migration if needed
+      let migrationResult = null;
       if (await migrationEngine.isMigrationNeeded()) {
         console.log('[Ledgexia] Initiating zero-loss migration to IndexedDB...');
-        const migResult = await migrationEngine.performMigration();
-        if (migResult.success) {
+        migrationResult = await migrationEngine.performMigration();
+        if (migrationResult.success) {
           console.log('[Ledgexia] Migration to IndexedDB completed successfully.');
         } else {
-          console.warn('[Ledgexia] Migration deferred, continuing in fallback mode:', migResult.error);
+          console.warn('[Ledgexia] Migration deferred, continuing in fallback mode:', migrationResult.error);
         }
       }
 
+      // Initialize cross-tab coordination for all tabs (even fresh workspaces)
+      store.crossTab.init({
+        onRemoteChange: () => store.refreshFromIndexedDB()
+      });
+
       // Authoritatively hydrate from IndexedDB
       const idbData = await migrationEngine.hydrateState();
-      if (idbData && (idbData.accounts.length > 0 || idbData.transactions.length > 0)) {
+      if (idbData && idbData._status === 'AUTHORITATIVE') {
         console.log(`[Ledgexia] Hydrated ${idbData.transactions.length} transactions from authoritative IndexedDB.`);
+        const mergedSettings = { ...store.getState().settings, ...savedPreferences };
+        const backfillRes = await migrationEngine.ensureAccountingBackfill({
+          ...idbData,
+          settings: mergedSettings
+        });
         const merged = {
           ...idbData,
-          settings: { ...store.getState().settings, ...savedPreferences }
+          ...(backfillRes.performed ? {
+            chartOfAccounts: backfillRes.chartOfAccounts,
+            journalEntries: backfillRes.journalEntries
+          } : {}),
+          settings: mergedSettings
         };
         store.setState(merged, false);
+        const initialVer = await store.crossTab.readAuthoritativeVersion();
+        store.crossTab.setKnownVersion(initialVer);
+        const recReport = store.runReconciliation();
+        if (recReport && recReport.overallStatus !== 'PASSED') {
+          store.addNotification({
+            title: 'Accounting Discrepancy Detected',
+            message: `Stage 2 reconciliation found ${recReport.summary.accountDiscrepancies} account discrepancy(ies). Review General Ledger on Accounts page.`,
+            type: 'warning',
+            durability: 'committed'
+          });
+        }
+      } else if (idbData && (idbData._status === 'UNREADABLE' || idbData._status === 'INCOMPLETE_MIGRATION')) {
+        // IndexedDB is unavailable, unreadable, or in an incomplete/failed migration state.
+        // Never misclassify as an empty database and never overwrite existing user data with demo data.
+        const persistedState = storage.getData(CONFIG.STORAGE_KEYS.APP_STATE);
+        let fallbackPayload = persistedState;
+
+        if (!fallbackPayload && idbData._status === 'INCOMPLETE_MIGRATION') {
+          try {
+            const rawLsBackup = typeof localStorage !== 'undefined'
+              ? localStorage.getItem(migrationEngine.backupKey)
+              : null;
+            if (rawLsBackup) fallbackPayload = JSON.parse(rawLsBackup);
+          } catch {}
+          if (!fallbackPayload) {
+            try {
+              const idbBackup = await idbEngine.get('meta', 'pre_migration_backup');
+              if (idbBackup && idbBackup.rawState) {
+                fallbackPayload = JSON.parse(idbBackup.rawState);
+              }
+            } catch {}
+          }
+          if (idbData.migrationStatus) {
+            idbEngine.setHealth('DEGRADED', `Incomplete migration state (${idbData.migrationStatus})`);
+          }
+        }
+
+        if (fallbackPayload && typeof fallbackPayload === 'object') {
+          const merged = {
+            ...fallbackPayload,
+            settings: { ...(fallbackPayload.settings || {}), ...savedPreferences }
+          };
+          store.setState(merged, false);
+        }
+
+        store.persistenceStatus = 'ERROR';
+        const reason = migrationResult?.error || idbData.error || `Migration status: ${idbData.migrationStatus || 'incomplete'}`;
+        store.addNotification({
+          title: idbData._status === 'UNREADABLE' ? 'Database Unavailable' : 'Migration Incomplete',
+          message: `IndexedDB could not be loaded authoritatively (${reason}). Preserving fallback data safely.`,
+          type: 'error',
+          durability: 'failed'
+        });
       } else {
-        // Fallback: Check localStorage
+        // IndexedDB is healthy and genuinely EMPTY_UNINITIALIZED
         const persistedState = storage.getData(CONFIG.STORAGE_KEYS.APP_STATE);
         if (isInitialized || persistedState) {
           if (persistedState) {
@@ -121,18 +197,19 @@ class Application {
             store.setState(merged, false);
           }
         } else {
-          // First run: load initial seed demo data, persist synchronously, and mark IDB initialized
+          // First run: load initial seed demo data, persist authoritatively, and mark IDB initialized
           const demoData = await loadDemoData();
           const initialPayload = { ...demoData, settings: { ...(demoData.settings || {}), ...savedPreferences } };
           const initRes = await store.setState(initialPayload, true);
           if (initRes && initRes.success) {
+            store.runReconciliation();
             try {
               await migrationEngine.markInitialized('fresh_install');
+              storage.setData('workspace_initialized', true);
             } catch (markErr) {
               console.warn('[Ledgexia] Failed to mark fresh install metadata:', markErr.message);
             }
           }
-          storage.setData('workspace_initialized', true);
         }
       }
 
@@ -155,6 +232,11 @@ class Application {
       ReportsFeature.init();
       AccountsFeature.init();
       RecurringFeature.init();
+      LiabilitiesFeature.init();
+      EmiFeature.init();
+      RepaymentFeature.init();
+      InvestmentsFeature.init();
+      NetWorthFeature.init();
       IntelligenceFeature.init();
 
       Modal.ensureModalMarkup('search-modal');
@@ -276,6 +358,59 @@ class Application {
         this.executeBackupExport();
       },
 
+      // Rules & Review Inbox Actions
+      'open-rules-manager': () => {
+        RulesFeature.openRulesManagerModal();
+      },
+
+      'create-new-rule': () => {
+        RulesFeature.openCreateRuleModal();
+      },
+
+      'edit-rule-def': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) RulesFeature.openEditRuleModal(id);
+      },
+
+      'toggle-rule-state': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) await store.toggleRuleAsync(id);
+      },
+
+      'delete-rule-def': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) await store.deleteRuleAsync(id);
+      },
+
+      'preview-rules-run': () => {
+        RulesFeature.openPreviewModal();
+      },
+
+      'apply-rules-now': () => {
+        RulesFeature.applyRulesBatch();
+      },
+
+      'switch-ledger-view': (el) => {
+        const view = el.getAttribute('data-view') || 'all';
+        TransactionsFeature.switchView(view);
+      },
+
+      'approve-review-tx': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) await TransactionsFeature.approveTransaction(id);
+      },
+
+      'categorize-review-tx': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) TransactionsFeature.openCategorizeModal(id);
+      },
+
+      'open-resolve-duplicate': (el) => {
+        const dupId = el.getAttribute('data-id');
+        const primId = el.getAttribute('data-primary-id');
+        if (dupId && primId) TransactionsFeature.openResolveDuplicateModal(dupId, primId);
+      },
+
       // Transactions Page Actions
       'add-transaction': () => {
         TransactionsFeature.openAddModal();
@@ -337,16 +472,23 @@ class Application {
 
       'view-transaction-detail': (el) => {
         const id = el.getAttribute('data-id');
-        const tx = store.getState().transactions.find(t => t.id === id);
+        const state = store.getState();
+        const tx = state.transactions.find(t => t.id === id);
         if (tx) {
-          Modal.openCustom(`Transaction Detail: ${tx.description}`, `
+          const entries = (state.journalEntries || []).filter(e => e && e.referenceTransactionId === id);
+          const jeHtml = entries.length > 0
+            ? entries.map(e => `<div><strong>${FormatUtil.escapeHTML(e.entryType)}:</strong> ${FormatUtil.escapeHTML(e.id)} (${getEffectiveJournalStatus(e, state.journalEntries)})</div>`).join('')
+            : '<div class="text-warning">Unjournaled transaction</div>';
+          Modal.openCustom(`Transaction Detail: ${FormatUtil.escapeHTML(tx.description)}`, `
             <div class="flex-col gap-2 text-sm">
-              <div><strong>Date:</strong> ${tx.date}</div>
-              <div><strong>Category:</strong> ${tx.category}</div>
-              <div><strong>Type:</strong> ${tx.type.toUpperCase()}</div>
-              <div><strong>Amount:</strong> $${tx.amount.toFixed(2)}</div>
-              <div><strong>Account:</strong> ${tx.account || 'Checking'}</div>
-              <div><strong>Status:</strong> ${tx.status || 'cleared'}</div>
+              <div><strong>Date:</strong> ${FormatUtil.escapeHTML(tx.date)}</div>
+              <div><strong>Category:</strong> ${FormatUtil.escapeHTML(tx.category)}</div>
+              <div><strong>Type:</strong> ${FormatUtil.escapeHTML((tx.type || '').toUpperCase())}</div>
+              <div><strong>Amount:</strong> $${Number(tx.amount).toFixed(2)}</div>
+              <div><strong>Account:</strong> ${FormatUtil.escapeHTML(tx.account || tx.accountId || 'Checking')}</div>
+              <div><strong>Status:</strong> ${FormatUtil.escapeHTML(tx.status || 'cleared')}</div>
+              <hr class="border-subtle my-2"/>
+              <div class="text-xs text-muted">${jeHtml}</div>
             </div>
           `);
         }
@@ -390,19 +532,33 @@ class Application {
         if (bgt) {
           Modal.openCustom(`Budget Detail: ${bgt.category}`, `
             <div class="text-sm">
-              <p>Monthly limit: <strong>$${bgt.limit || bgt.allocated}</strong></p>
-              <p>Category: <strong>${bgt.category}</strong></p>
+              <p class="mb-1">Category: <strong>${bgt.category}</strong></p>
+              <p class="mb-1">Allocated limit: <strong>$${bgt.limit || bgt.allocated}</strong></p>
+              <p class="mb-1">Period: <strong>${bgt.period || '2026-08'}</strong> (${bgt.periodType || 'monthly'})</p>
+              <p class="mb-1">Rollover Policy: <strong>${bgt.rolloverPolicy || 'none'}</strong></p>
+              <div class="mt-3">
+                <button type="button" class="btn btn-secondary btn-xs" data-action="open-historical-budget">View Historical Comparisons</button>
+              </div>
             </div>
           `);
         }
+      },
+
+      'open-historical-budget': () => {
+        BudgetsFeature.openHistoricalComparisonModal();
       },
 
       'filter-budget': () => {
         BudgetsFeature.render();
       },
 
-      'budget-period-select': () => {
-        Toast.show({ type: 'info', title: 'Period Selected', message: 'Loaded active monthly budget snapshot.' });
+      'budget-period-select': (el) => {
+        if (el && el.value) {
+          BudgetsFeature.onPeriodChange(el.value);
+        } else {
+          BudgetsFeature.render();
+        }
+        Toast.show({ type: 'info', title: 'Period Selected', message: 'Loaded active budget snapshot.' });
       },
 
       // Goals Page Actions
@@ -441,6 +597,26 @@ class Application {
         const id = el.getAttribute('data-id');
         if (id) GoalsFeature.openContributeModal(id);
         else GoalsFeature.openCreateModal();
+      },
+
+      'edit-goal': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) GoalsFeature.openEditModal(id);
+        else GoalsFeature.openCreateModal();
+      },
+
+      'view-goal-contributions': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) GoalsFeature.openContributionHistoryModal(id);
+      },
+
+      'toggle-goal-status': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const res = await store.toggleGoalStatusAsync(id);
+        Toast.show(res && res.success
+          ? { type: 'info', title: 'Goal Status Updated', message: `Goal is now ${res.status || 'updated'}.` }
+          : { type: 'error', title: 'Update Failed', message: res?.error || 'Could not update goal status.' });
       },
 
       // Analytics Page Actions
@@ -574,6 +750,50 @@ class Application {
         el.classList.add('active');
       },
 
+      'switch-accounting-tab': (el) => {
+        const tab = el.getAttribute('data-tab') || 'reconciliation';
+        AccountsFeature.setAccountingTab(tab);
+        document.querySelectorAll('[data-action="switch-accounting-tab"]').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      },
+
+      'run-reconciliation': async () => {
+        const res = await store.runReconciliationAsync();
+        const report = res.report;
+        AccountsFeature.render();
+        Toast.show(report?.overallStatus === 'PASSED'
+          ? { type: 'success', title: 'Reconciliation Passed', message: `All ${report.summary.matchedAccounts} account(s) matched double-entry ledger.` }
+          : { type: 'warning', title: 'Discrepancy Detected', message: `Found ${report?.summary?.accountDiscrepancies || 0} discrepancy(ies) or invariant warning(s).` });
+      },
+
+      'toggle-derived-balances': async () => {
+        const enabled = store.getState().accountingConfig?.derivedBalancesEnabled === true;
+        if (enabled) {
+          const rev = await store.deactivateDerivedBalancesAsync();
+          AccountsFeature.render();
+          Toast.show(rev.success
+            ? { type: 'info', title: 'Shadow Mode Active', message: 'Reverted to Stage 1 stored account balances.' }
+            : { type: 'error', title: 'Revert Failed', message: rev.error || 'Could not update stage config.' });
+        } else {
+          const res = await store.activateDerivedBalancesAsync();
+          AccountsFeature.render();
+          Toast.show(res.success
+            ? { type: 'success', title: 'Stage 3 Activated', message: 'Account balances are now dynamically derived from the general ledger.' }
+            : { type: 'error', title: 'Activation Blocked', message: res.error || 'Reconciliation must pass before activating Stage 3.' });
+        }
+      },
+
+      'reverse-journal-entry': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const res = await store.reverseJournalEntryAsync(id, 'Manual ledger reversal from Accounts UI');
+        if (res.success) store.runReconciliation();
+        AccountsFeature.render();
+        Toast.show(res.success
+          ? { type: 'warning', title: 'Reversal Posted', message: `Posted reversal ${res.reversalEntry?.id || ''}.` }
+          : { type: 'error', title: 'Reversal Rejected', message: res.error || 'Could not reverse journal entry.' });
+      },
+
       // Recurring Feature Actions
       'open-add-recurring-modal': () => {
         RecurringFeature.openAddModal();
@@ -600,6 +820,134 @@ class Application {
         Toast.show(res && res.success
           ? { type: 'info', title: 'Schedule Updated', message: `Recurring schedule committed (${res.recurring?.status || 'updated'}).` }
           : { type: 'error', title: 'Update Failed', message: res?.error || 'Could not persist status change.' });
+      },
+
+      'execute-recurring-occurrence': async (el) => {
+        const id = el.getAttribute('data-id');
+        const date = el.getAttribute('data-date');
+        if (!id || !date) return;
+        el.disabled = true;
+        try {
+          const { RecurringExecutionEngine } = await import('../features/recurring-execution.js');
+          const res = await RecurringExecutionEngine.executeOccurrence(id, date);
+          if (res.success) {
+            if (typeof store.hydrateFromIndexedDB === 'function') await store.hydrateFromIndexedDB();
+            Toast.show({ type: 'success', title: 'Occurrence Executed', message: `Committed transaction for ${date}. Next: ${res.nextDate}` });
+          } else {
+            Toast.show({ type: 'error', title: 'Execution Failed', message: res.error || 'Could not execute occurrence.' });
+          }
+        } finally {
+          el.disabled = false;
+        }
+      },
+
+      'cancel-recurring': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const res = await store.editRecurringAsync(id, { status: 'cancelled' });
+        Toast.show(res && res.success
+          ? { type: 'warning', title: 'Schedule Cancelled', message: 'Recurring schedule cancelled in IndexedDB.' }
+          : { type: 'error', title: 'Cancel Failed', message: res?.error || 'Could not cancel recurring schedule.' });
+      },
+
+      // Liabilities Feature Actions
+      'add-liability': () => {
+        LiabilitiesFeature.openAddModal();
+      },
+      'record-liability-payment': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) LiabilitiesFeature.openPaymentModal(id);
+      },
+      'view-liability-history': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) LiabilitiesFeature.openHistoryModal(id);
+      },
+      'settle-liability': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { LiabilityEngine } = await import('../features/liabilities/liability-engine.js');
+        const res = await LiabilityEngine.updateStatus(id, 'settled');
+        if (res.success) {
+          await LiabilitiesFeature.refresh();
+          Toast.show({ type: 'success', title: 'Liability Settled', message: 'Liability marked as settled.' });
+        }
+      },
+      'archive-liability': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { LiabilityEngine } = await import('../features/liabilities/liability-engine.js');
+        const res = await LiabilityEngine.updateStatus(id, 'archived');
+        if (res.success) {
+          await LiabilitiesFeature.refresh();
+          Toast.show({ type: 'info', title: 'Liability Archived', message: 'Liability archived without deleting history.' });
+        }
+      },
+
+      // EMI Feature Actions
+      'create-emi-schedule': () => {
+        EmiFeature.openCreateModal();
+      },
+      'record-emi-payment': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) EmiFeature.openPaymentModal(id);
+      },
+      'view-emi-detail': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) EmiFeature.openDetailModal(id);
+      },
+      'pause-emi': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { EmiEngine } = await import('../features/emi/emi-engine.js');
+        const res = await EmiEngine.updateScheduleStatus(id, 'paused');
+        if (res.success) { await EmiFeature.refresh(); Toast.show({ type: 'info', title: 'EMI Paused', message: 'EMI schedule paused.' }); }
+      },
+      'resume-emi': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { EmiEngine } = await import('../features/emi/emi-engine.js');
+        const res = await EmiEngine.updateScheduleStatus(id, 'active');
+        if (res.success) { await EmiFeature.refresh(); Toast.show({ type: 'success', title: 'EMI Resumed', message: 'EMI schedule resumed.' }); }
+      },
+      'cancel-emi': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { EmiEngine } = await import('../features/emi/emi-engine.js');
+        const res = await EmiEngine.updateScheduleStatus(id, 'cancelled');
+        if (res.success) { await EmiFeature.refresh(); Toast.show({ type: 'warning', title: 'EMI Cancelled', message: 'EMI schedule cancelled; payment history preserved.' }); }
+      },
+
+      // Investments & Net Worth Actions
+      'add-investment': () => {
+        InvestmentsFeature.openAddModal();
+      },
+      'update-investment-valuation': (el) => {
+        const id = el.getAttribute('data-id');
+        if (id) InvestmentsFeature.openValuationModal(id);
+      },
+      'close-investment': async (el) => {
+        const id = el.getAttribute('data-id');
+        if (!id) return;
+        const { InvestmentEngine } = await import('../features/investments/investment-engine.js');
+        const res = await InvestmentEngine.closeInvestment(id);
+        if (res.success) { await InvestmentsFeature.refresh(); Toast.show({ type: 'info', title: 'Investment Closed', message: 'Investment closed without deleting history.' }); }
+      },
+      'add-other-asset': () => {
+        NetWorthFeature.openAddAssetModal();
+      },
+      'capture-nw-snapshot': async () => {
+        const { NetWorthEngine } = await import('../features/networth/net-worth-engine.js');
+        const state = store.getState();
+        const res = await NetWorthEngine.captureSnapshot({
+          currency: state.settings?.currency || 'USD',
+          accounts: state.accounts || []
+        });
+        if (res.success) {
+          await NetWorthFeature.refresh();
+          Toast.show({ type: 'success', title: 'Snapshot Captured', message: `Net worth snapshot saved for ${res.snapshot.snapshotDate}.` });
+        } else {
+          Toast.show({ type: 'warning', title: 'Snapshot Skipped', message: res.error });
+        }
       },
 
       'filter-recurring': (el) => {
@@ -781,8 +1129,10 @@ class Application {
 
 export const app = new Application();
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => app.init());
-} else {
-  app.init();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => app.init());
+  } else {
+    app.init();
+  }
 }

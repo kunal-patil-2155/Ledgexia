@@ -5,6 +5,7 @@
  */
 
 import { store } from '../core/state.js';
+import { storage } from './storage.js';
 import { Modal } from '../components/modal.js';
 import { Toast } from '../components/toast.js';
 import { FormatUtil } from '../utils/formatting.js';
@@ -93,6 +94,96 @@ export class Importer {
       }
     }
 
+    if (backup.recurring_executions !== undefined) {
+      if (!Array.isArray(backup.recurring_executions)) {
+        return { valid: false, error: 'recurring_executions must be an array.' };
+      }
+      const seenExecKeys = new Set();
+      for (const exec of backup.recurring_executions) {
+        if (!exec || typeof exec.idempotencyKey !== 'string' || !exec.recurringId) {
+          return { valid: false, error: 'Recurring execution record missing idempotencyKey or recurringId.' };
+        }
+        if (seenExecKeys.has(exec.idempotencyKey)) {
+          return { valid: false, error: `Duplicate recurring_executions idempotencyKey "${exec.idempotencyKey}".` };
+        }
+        seenExecKeys.add(exec.idempotencyKey);
+      }
+    }
+
+    if (backup.liabilities !== undefined) {
+      if (!Array.isArray(backup.liabilities)) return { valid: false, error: 'liabilities must be an array.' };
+      const seenLiabIds = new Set();
+      for (const l of backup.liabilities) {
+        if (!l || typeof l.id !== 'string' || !l.name) return { valid: false, error: 'Liability record missing id or name.' };
+        if (seenLiabIds.has(l.id)) return { valid: false, error: `Duplicate liability id "${l.id}".` };
+        if (!Number.isInteger(l.outstandingPrincipalMinor) || l.outstandingPrincipalMinor < 0) {
+          return { valid: false, error: `Liability "${l.id}" has invalid outstandingPrincipalMinor.` };
+        }
+        seenLiabIds.add(l.id);
+      }
+    }
+
+    if (backup.liability_payments !== undefined) {
+      if (!Array.isArray(backup.liability_payments)) return { valid: false, error: 'liability_payments must be an array.' };
+      const seenPayIds = new Set();
+      for (const p of backup.liability_payments) {
+        if (!p || typeof p.id !== 'string' || !p.liabilityId) return { valid: false, error: 'Liability payment missing id or liabilityId.' };
+        if (seenPayIds.has(p.id)) return { valid: false, error: `Duplicate liability_payment id "${p.id}".` };
+        seenPayIds.add(p.id);
+      }
+    }
+
+    for (const emiKey of ['emi_schedules', 'emi_installments', 'emi_payments']) {
+      if (backup[emiKey] !== undefined) {
+        if (!Array.isArray(backup[emiKey])) return { valid: false, error: `${emiKey} must be an array.` };
+        const seen = new Set();
+        for (const item of backup[emiKey]) {
+          if (!item || typeof item.id !== 'string') return { valid: false, error: `${emiKey} record missing id.` };
+          if (seen.has(item.id)) return { valid: false, error: `Duplicate ${emiKey} id "${item.id}".` };
+          seen.add(item.id);
+        }
+      }
+    }
+    if (Array.isArray(backup.emi_schedules) && Array.isArray(backup.liabilities)) {
+      const validLiabIds = new Set(backup.liabilities.map(l => l.id));
+      for (const s of backup.emi_schedules) {
+        if (!s.liabilityId || !validLiabIds.has(s.liabilityId)) {
+          return { valid: false, error: `EMI schedule "${s.id}" references missing liabilityId "${s.liabilityId}".` };
+        }
+      }
+    }
+    if (Array.isArray(backup.emi_installments) && Array.isArray(backup.emi_schedules)) {
+      const validSchedIds = new Set(backup.emi_schedules.map(s => s.id));
+      for (const inst of backup.emi_installments) {
+        if (!inst.scheduleId || !validSchedIds.has(inst.scheduleId)) {
+          return { valid: false, error: `EMI installment "${inst.id}" references missing scheduleId "${inst.scheduleId}".` };
+        }
+      }
+    }
+    if (Array.isArray(backup.emi_payments)) {
+      const seenEmiPayKeys = new Set();
+      for (const p of backup.emi_payments) {
+        if (p.idempotencyKey) {
+          if (seenEmiPayKeys.has(p.idempotencyKey)) {
+            return { valid: false, error: `Duplicate emi_payments idempotencyKey "${p.idempotencyKey}".` };
+          }
+          seenEmiPayKeys.add(p.idempotencyKey);
+        }
+      }
+    }
+
+    for (const e56Key of ['investments', 'investment_transactions', 'investment_valuations', 'other_assets', 'other_asset_valuations', 'net_worth_snapshots']) {
+      if (backup[e56Key] !== undefined) {
+        if (!Array.isArray(backup[e56Key])) return { valid: false, error: `${e56Key} must be an array.` };
+        const seen = new Set();
+        for (const item of backup[e56Key]) {
+          if (!item || typeof item.id !== 'string') return { valid: false, error: `${e56Key} record missing id.` };
+          if (seen.has(item.id)) return { valid: false, error: `Duplicate ${e56Key} id "${item.id}".` };
+          seen.add(item.id);
+        }
+      }
+    }
+
     for (const bgt of (backup.budgets || [])) {
       const lim = Number(bgt.limit ?? bgt.allocated);
       if (!Number.isFinite(lim)) {
@@ -103,6 +194,116 @@ export class Importer {
     for (const gol of (backup.goals || [])) {
       if (!Number.isFinite(Number(gol.targetAmount)) || !Number.isFinite(Number(gol.currentAmount ?? 0))) {
         return { valid: false, error: `Goal "${gol.title || gol.id}" has invalid target/current amount.` };
+      }
+    }
+
+    if (backup.rules !== undefined) {
+      if (!Array.isArray(backup.rules)) {
+        return { valid: false, error: 'Invalid backup format: "rules" must be an array.' };
+      }
+      for (const rul of backup.rules) {
+        if (!rul || typeof rul !== 'object' || typeof rul.id !== 'string' || !rul.id.trim()) {
+          return { valid: false, error: 'Corrupted record in "rules": missing valid string id.' };
+        }
+      }
+    }
+
+    const validCoaIds = new Set();
+    if (backup.chartOfAccounts !== undefined) {
+      if (!Array.isArray(backup.chartOfAccounts)) {
+        return { valid: false, error: 'Invalid backup format: "chartOfAccounts" must be an array.' };
+      }
+      for (const coa of backup.chartOfAccounts) {
+        if (!coa || typeof coa !== 'object' || typeof coa.id !== 'string' || !coa.id.trim()) {
+          return { valid: false, error: 'Corrupted record in "chartOfAccounts": missing valid string id.' };
+        }
+        if (validCoaIds.has(coa.id)) {
+          return { valid: false, error: `Duplicate chartOfAccounts id "${coa.id}" in backup.` };
+        }
+        validCoaIds.add(coa.id);
+      }
+    }
+
+    if (backup.journalEntries !== undefined) {
+      if (!Array.isArray(backup.journalEntries)) {
+        return { valid: false, error: 'Invalid backup format: "journalEntries" must be an array.' };
+      }
+      if (backup.journalEntries.length > 0 && !Array.isArray(backup.chartOfAccounts)) {
+        return { valid: false, error: 'Invalid backup format: "chartOfAccounts" is required when "journalEntries" are present.' };
+      }
+
+      const seenJeIds = new Set();
+      for (const je of backup.journalEntries) {
+        if (!je || typeof je !== 'object' || typeof je.id !== 'string' || !je.id.trim()) {
+          return { valid: false, error: 'Corrupted record in "journalEntries": missing valid string id.' };
+        }
+        if (seenJeIds.has(je.id)) {
+          return { valid: false, error: `Duplicate journal entry id "${je.id}" in backup.` };
+        }
+        seenJeIds.add(je.id);
+      }
+
+      const seenPostingIds = new Set();
+      const seenReversalTargets = new Set();
+      for (const je of backup.journalEntries) {
+        if (je.entryType === 'REVERSAL' && (typeof je.reversalOf !== 'string' || !je.reversalOf.trim())) {
+          return { valid: false, error: `Reversal journal entry "${je.id}" is missing a valid "reversalOf" reference.` };
+        }
+        if (je.reversalOf !== undefined && je.reversalOf !== null) {
+          if (typeof je.reversalOf !== 'string' || !je.reversalOf.trim()) {
+            return { valid: false, error: `Journal entry "${je.id}" has invalid "reversalOf" reference.` };
+          }
+          if (je.reversalOf === je.id || !seenJeIds.has(je.reversalOf)) {
+            return { valid: false, error: `Journal entry "${je.id}" references missing or orphaned reversalOf "${je.reversalOf}".` };
+          }
+          if (seenReversalTargets.has(je.reversalOf)) {
+            return { valid: false, error: `Duplicate reversal reference for journal entry "${je.reversalOf}".` };
+          }
+          seenReversalTargets.add(je.reversalOf);
+        }
+        if (je.replacesEntryId !== undefined && je.replacesEntryId !== null) {
+          if (typeof je.replacesEntryId !== 'string' || !je.replacesEntryId.trim()) {
+            return { valid: false, error: `Journal entry "${je.id}" has invalid "replacesEntryId" reference.` };
+          }
+          if (je.replacesEntryId === je.id || !seenJeIds.has(je.replacesEntryId)) {
+            return { valid: false, error: `Journal entry "${je.id}" references missing or orphaned replacesEntryId "${je.replacesEntryId}".` };
+          }
+        }
+
+        const lines = Array.isArray(je.postings) ? je.postings : je.lines;
+        if (!Array.isArray(lines) || lines.length < 2) {
+          return { valid: false, error: `Journal entry "${je.id}" must contain at least 2 postings.` };
+        }
+        const byCur = new Map();
+        for (const l of lines) {
+          if (!l || typeof l !== 'object' || typeof l.id !== 'string' || !l.id.trim()) {
+            return { valid: false, error: `Posting in journal entry "${je.id}" is missing a valid string id.` };
+          }
+          if (seenPostingIds.has(l.id)) {
+            return { valid: false, error: `Duplicate posting id "${l.id}" in backup.` };
+          }
+          seenPostingIds.add(l.id);
+
+          if (typeof l.coaAccountId !== 'string' || !l.coaAccountId.trim() || !validCoaIds.has(l.coaAccountId)) {
+            return { valid: false, error: `Posting "${l.id}" in journal entry "${je.id}" references unknown COA account "${l.coaAccountId}".` };
+          }
+
+          const d = Number(l.debitMinor ?? 0);
+          const c = Number(l.creditMinor ?? 0);
+          if (!Number.isSafeInteger(d) || !Number.isSafeInteger(c) || d < 0 || c < 0 || ((d > 0) === (c > 0))) {
+            return { valid: false, error: `Invalid posting minor amounts in journal entry "${je.id}".` };
+          }
+          const cur = String(l.currency || je.currency || 'USD').toUpperCase();
+          const prev = byCur.get(cur) || { d: 0, c: 0 };
+          prev.d += d;
+          prev.c += c;
+          byCur.set(cur, prev);
+        }
+        for (const [cur, tot] of byCur.entries()) {
+          if (tot.d <= 0 || tot.d !== tot.c) {
+            return { valid: false, error: `Unbalanced journal entry "${je.id}" in backup (${cur}: ${tot.d} != ${tot.c}).` };
+          }
+        }
       }
     }
 
@@ -122,14 +323,82 @@ export class Importer {
     }
 
     const backup = validation.payload;
-    return await store.setState({
+    const restorePayload = {
       transactions: backup.transactions || currentState.transactions,
       accounts: backup.accounts || currentState.accounts,
       budgets: backup.budgets || currentState.budgets,
       goals: backup.goals || currentState.goals,
       recurring: backup.recurring || currentState.recurring || [],
+      rules: backup.rules || currentState.rules || [],
       settings: backup.settings || currentState.settings
-    }, true);
+    };
+
+    if (Array.isArray(backup.journalEntries)) {
+      restorePayload.journalEntries = backup.journalEntries;
+      restorePayload.chartOfAccounts = Array.isArray(backup.chartOfAccounts)
+        ? backup.chartOfAccounts
+        : [];
+    } else if (Array.isArray(backup.chartOfAccounts)) {
+      restorePayload.chartOfAccounts = backup.chartOfAccounts;
+    }
+
+    const setRes = await store.setState(restorePayload, true);
+    if (setRes && setRes.success && Array.isArray(backup.recurring_executions) && backup.recurring_executions.length > 0) {
+      await storage.persistEntityTransaction({
+        stores: ['recurring_executions'],
+        operation: (ctx) => {
+          for (const exec of backup.recurring_executions) {
+            ctx.put('recurring_executions', exec);
+          }
+        }
+      });
+    }
+    if (setRes && setRes.success && (Array.isArray(backup.liabilities) || Array.isArray(backup.liability_payments))) {
+      const liabStores = [];
+      if (Array.isArray(backup.liabilities) && backup.liabilities.length > 0) liabStores.push('liabilities');
+      if (Array.isArray(backup.liability_payments) && backup.liability_payments.length > 0) liabStores.push('liability_payments');
+      if (liabStores.length > 0) {
+        await storage.persistEntityTransaction({
+          stores: liabStores,
+          operation: (ctx) => {
+            if (liabStores.includes('liabilities')) {
+              for (const l of backup.liabilities) ctx.put('liabilities', l);
+            }
+            if (liabStores.includes('liability_payments')) {
+              for (const p of backup.liability_payments) ctx.put('liability_payments', p);
+            }
+          }
+        });
+      }
+    }
+    if (setRes && setRes.success && (Array.isArray(backup.emi_schedules) || Array.isArray(backup.emi_installments) || Array.isArray(backup.emi_payments))) {
+      const emiStores = ['emi_schedules', 'emi_installments', 'emi_payments'].filter(k => Array.isArray(backup[k]) && backup[k].length > 0);
+      if (emiStores.length > 0) {
+        await storage.persistEntityTransaction({
+          stores: emiStores,
+          operation: (ctx) => {
+            for (const k of emiStores) {
+              for (const item of backup[k]) ctx.put(k, item);
+            }
+          }
+        });
+      }
+    }
+    if (setRes && setRes.success) {
+      const e56Stores = ['investments', 'investment_transactions', 'investment_valuations', 'other_assets', 'other_asset_valuations', 'net_worth_snapshots']
+        .filter(k => Array.isArray(backup[k]) && backup[k].length > 0);
+      if (e56Stores.length > 0) {
+        await storage.persistEntityTransaction({
+          stores: e56Stores,
+          operation: (ctx) => {
+            for (const k of e56Stores) {
+              for (const item of backup[k]) ctx.put(k, item);
+            }
+          }
+        });
+      }
+    }
+    return setRes;
   }
 
   /**

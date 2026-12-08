@@ -1,7 +1,7 @@
 # Ledgexia UI Interaction Certification Report
 
 - **Status**: `CERTIFIED`
-- **Audit Timestamp**: 2026-11-25T07:26:44.296Z
+- **Audit Timestamp**: 2026-12-08T12:49:50.299Z
 - **Runtime Environment**: Node.js / Chrome V8 Telemetry Engine
 - **Local HTTP Endpoint**: http://127.0.0.1:8085
 
@@ -12,11 +12,16 @@
 | Page | Buttons | Action Buttons | Component Buttons | Dead Buttons | Links | Broken Links | Forms | Unhandled Actions |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`dashboard.html`** | 23 | 17 | 6 | 0 | 19 | 0 | 1 | 0 |
-| **`accounts.html`** | 12 | 8 | 4 | 0 | 17 | 0 | 5 | 0 |
-| **`transactions.html`** | 16 | 12 | 4 | 0 | 17 | 0 | 3 | 0 |
+| **`accounts.html`** | 17 | 13 | 4 | 0 | 17 | 0 | 5 | 0 |
+| **`transactions.html`** | 19 | 15 | 4 | 0 | 17 | 0 | 3 | 0 |
 | **`budgets.html`** | 13 | 9 | 4 | 0 | 17 | 0 | 3 | 0 |
 | **`goals.html`** | 12 | 8 | 4 | 0 | 17 | 0 | 2 | 0 |
 | **`recurring.html`** | 13 | 9 | 4 | 0 | 17 | 0 | 8 | 0 |
+| **`liabilities.html`** | 1 | 1 | 0 | 0 | 12 | 0 | 0 | 0 |
+| **`emi.html`** | 1 | 1 | 0 | 0 | 13 | 0 | 0 | 0 |
+| **`repayment.html`** | 0 | 0 | 0 | 0 | 14 | 0 | 4 | 0 |
+| **`investments.html`** | 1 | 1 | 0 | 0 | 13 | 0 | 0 | 0 |
+| **`net-worth.html`** | 2 | 2 | 0 | 0 | 13 | 0 | 0 | 0 |
 | **`analytics.html`** | 19 | 14 | 5 | 0 | 17 | 0 | 1 | 0 |
 | **`reports.html`** | 14 | 9 | 5 | 0 | 17 | 0 | 4 | 0 |
 | **`intelligence.html`** | 14 | 11 | 3 | 0 | 17 | 0 | 3 | 0 |
@@ -26,8 +31,8 @@
 
 ## 2. Action Registry Audit Summary
 
-- **Registered Actions Count**: `59`
-- **Used Actions Count**: `45`
+- **Registered Actions Count**: `82`
+- **Used Actions Count**: `55`
 - **Unregistered Used Actions Count**: `0` (Must = 0)
 
 ### Registered Actions List
@@ -91,7 +96,30 @@
   "toggle-forecast-horizon",
   "view-projections",
   "filter-chart-period",
-  "toggle-chart-mode"
+  "toggle-chart-mode",
+  "open-rules-manager",
+  "run-reconciliation",
+  "switch-accounting-tab",
+  "switch-ledger-view",
+  "toggle-derived-balances",
+  "execute-recurring-occurrence",
+  "cancel-recurring",
+  "add-liability",
+  "record-liability-payment",
+  "view-liability-history",
+  "settle-liability",
+  "archive-liability",
+  "create-emi-schedule",
+  "record-emi-payment",
+  "view-emi-detail",
+  "pause-emi",
+  "resume-emi",
+  "cancel-emi",
+  "add-investment",
+  "update-investment-valuation",
+  "close-investment",
+  "add-other-asset",
+  "capture-nw-snapshot"
 ]
 ```
 
@@ -99,12 +127,17 @@
 ```json
 [
   "add-goal",
+  "add-investment",
+  "add-liability",
+  "add-other-asset",
   "add-transaction",
   "analytics-change-chart",
   "analytics-change-period",
   "budget-period-select",
+  "capture-nw-snapshot",
   "clear-search",
   "create-budget",
+  "create-emi-schedule",
   "dismiss-all-notifications",
   "export-analytics",
   "export-backup",
@@ -125,6 +158,7 @@
   "open-analytics-intelligence",
   "open-notifications",
   "open-quick-actions",
+  "open-rules-manager",
   "open-search",
   "open-simulator-modal",
   "prev-page",
@@ -136,9 +170,13 @@
   "report-type-select",
   "reset-settings",
   "reset-simulation",
+  "run-reconciliation",
   "save-settings",
   "settings-nav-tab",
+  "switch-accounting-tab",
+  "switch-ledger-view",
   "toggle-chart-mode",
+  "toggle-derived-balances",
   "toggle-forecast-horizon",
   "toggle-sidebar",
   "toggle-theme",
@@ -187,6 +225,11 @@
 | `accounts.html` | All | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
 | `accounts.html` | Assets | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
 | `accounts.html` | Liabilities | `filter-accounts` | `actionDispatcher.handlers['filter-accounts']` | **PASS** |
+| `accounts.html` | Reconciliation | `switch-accounting-tab` | `actionDispatcher.handlers['switch-accounting-tab']` | **PASS** |
+| `accounts.html` | Chart of Accounts | `switch-accounting-tab` | `actionDispatcher.handlers['switch-accounting-tab']` | **PASS** |
+| `accounts.html` | Journal Ledger | `switch-accounting-tab` | `actionDispatcher.handlers['switch-accounting-tab']` | **PASS** |
+| `accounts.html` | Run Reconciliation | `run-reconciliation` | `actionDispatcher.handlers['run-reconciliation']` | **PASS** |
+| `accounts.html` | Enable Stage 3 Derived Balances | `toggle-derived-balances` | `actionDispatcher.handlers['toggle-derived-balances']` | **PASS** |
 | `accounts.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
 | `accounts.html` | Cancel | `N/A` | `Modal.close()` | **PASS** |
 | `accounts.html` | Save Account | `N/A` | `Form Submit Event` | **PASS** |
@@ -198,8 +241,11 @@
 | `transactions.html` | Close / Action | `open-notifications` | `actionDispatcher.handlers['open-notifications']` | **PASS** |
 | `transactions.html` | + Add Transaction | `add-transaction` | `actionDispatcher.handlers['add-transaction']` | **PASS** |
 | `transactions.html` | Close / Action | `filter-transactions` | `actionDispatcher.handlers['filter-transactions']` | **PASS** |
+| `transactions.html` | ⚡ Rules | `open-rules-manager` | `actionDispatcher.handlers['open-rules-manager']` | **PASS** |
 | `transactions.html` | Import CSV | `import-csv` | `actionDispatcher.handlers['import-csv']` | **PASS** |
 | `transactions.html` | Export CSV | `export-ledger` | `actionDispatcher.handlers['export-ledger']` | **PASS** |
+| `transactions.html` | All Records | `switch-ledger-view` | `actionDispatcher.handlers['switch-ledger-view']` | **PASS** |
+| `transactions.html` | Review Inbox | `switch-ledger-view` | `actionDispatcher.handlers['switch-ledger-view']` | **PASS** |
 | `transactions.html` | Previous | `prev-page` | `actionDispatcher.handlers['prev-page']` | **PASS** |
 | `transactions.html` | Next | `next-page` | `actionDispatcher.handlers['next-page']` | **PASS** |
 | `transactions.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
@@ -246,6 +292,11 @@
 | `recurring.html` | Save Obligation | `N/A` | `Form Submit Event` | **PASS** |
 | `recurring.html` | Close / Action | `N/A` | `Modal.close()` | **PASS** |
 | `recurring.html` | Dismiss All | `dismiss-all-notifications` | `actionDispatcher.handlers['dismiss-all-notifications']` | **PASS** |
+| `liabilities.html` | + Add Liability | `add-liability` | `actionDispatcher.handlers['add-liability']` | **PASS** |
+| `emi.html` | + Create EMI Schedule | `create-emi-schedule` | `actionDispatcher.handlers['create-emi-schedule']` | **PASS** |
+| `investments.html` | + Add Investment | `add-investment` | `actionDispatcher.handlers['add-investment']` | **PASS** |
+| `net-worth.html` | + Add Other Asset | `add-other-asset` | `actionDispatcher.handlers['add-other-asset']` | **PASS** |
+| `net-worth.html` | + Capture Snapshot | `capture-nw-snapshot` | `actionDispatcher.handlers['capture-nw-snapshot']` | **PASS** |
 | `analytics.html` | Close / Action | `toggle-sidebar` | `actionDispatcher.handlers['toggle-sidebar']` | **PASS** |
 | `analytics.html` | Close / Action | `open-search` | `actionDispatcher.handlers['open-search']` | **PASS** |
 | `analytics.html` | Close / Action | `toggle-theme` | `actionDispatcher.handlers['toggle-theme']` | **PASS** |
@@ -315,7 +366,7 @@
 
 ## 4. Navigation & Relative File Link Verification
 
-- Total Navigation Links Checked: `172`
+- Total Navigation Links Checked: `237`
 - Broken Relative Links (`href="#"`, missing file): `0`
 - Progressive Enhancement Compliance: Plain native `<a href="...">` links preserved for zero-JS navigation.
 
@@ -323,7 +374,7 @@
 
 ## 5. Form Control & Accessibility Matrix
 
-- Total Form Controls Audited: `35`
+- Total Form Controls Audited: `39`
 - Keyboard Access (`Tab`, `Enter`, `Space`, `ESC`): 100% Focus Retention Verified.
 - ARIA Labels & Roles: Verified on all topbar, modal, and drawer triggers.
 

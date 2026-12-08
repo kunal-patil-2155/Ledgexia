@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Repayment Strategies | Ledgexia</title>
+  <link rel="stylesheet" href="css/core/variables.css">
+  <link rel="stylesheet" href="css/core/reset.css">
+  <link rel="stylesheet" href="css/core/typography.css">
+  <link rel="stylesheet" href="css/core/layout.css">
+  <link rel="stylesheet" href="css/components/cards.css">
+  <link rel="stylesheet" href="css/components/buttons.css">
+  <link rel="stylesheet" href="css/components/forms.css">
+  <link rel="stylesheet" href="css/components/badges.css">
+  <link rel="stylesheet" href="css/components/tables.css">
+  <link rel="stylesheet" href="css/themes/dark.css">
+  <link rel="stylesheet" href="css/themes/light.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<body data-page="repayment">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <a href="dashboard.html" class="brand-logo"><span class="brand-name">Ledgexia</span></a>
+      </div>
+      <nav class="sidebar-nav">
+        <ul class="nav-list">
+          <li class="nav-item"><a href="dashboard.html"><span>Dashboard</span></a></li>
+          <li class="nav-item"><a href="accounts.html"><span>Accounts</span></a></li>
+          <li class="nav-item"><a href="transactions.html"><span>Transactions</span></a></li>
+          <li class="nav-item"><a href="budgets.html"><span>Budgets</span></a></li>
+          <li class="nav-item"><a href="goals.html"><span>Goals</span></a></li>
+          <li class="nav-item"><a href="recurring.html"><span>Recurring</span></a></li>
+          <li class="nav-item"><a href="liabilities.html"><span>Liabilities</span></a></li>
+          <li class="nav-item"><a href="emi.html"><span>EMI</span></a></li>
+          <li class="nav-item active"><a href="repayment.html"><span>Repayment</span></a></li>
+          <li class="nav-item"><a href="analytics.html"><span>Analytics</span></a></li>
+          <li class="nav-item"><a href="reports.html"><span>Reports</span></a></li>
+          <li class="nav-item"><a href="intelligence.html"><span>Intelligence</span></a></li>
+          <li class="nav-item"><a href="settings.html"><span>Settings</span></a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <header class="top-header">
+        <div class="header-left">
+          <h1 class="page-title">Repayment Strategies (Simulation)</h1>
+        </div>
+        <div class="header-right text-xs text-muted">
+          Hypothetical projections only — actual balances are never modified.
+        </div>
+      </header>
+
+      <div class="page-container">
+        <div class="grid-four-col mb-6">
+          <div class="card p-4">
+            <div class="text-xs text-muted">Total Eligible Debt</div>
+            <div id="rep-total-debt" class="text-xl font-bold mt-1">$0.00</div>
+          </div>
+          <div class="card p-4">
+            <div class="text-xs text-muted">Projected Debt-Free Date</div>
+            <div id="rep-debt-free-date" class="text-xl font-bold mt-1">—</div>
+          </div>
+          <div class="card p-4">
+            <div class="text-xs text-muted">Estimated Interest</div>
+            <div id="rep-est-interest" class="text-xl font-bold mt-1 text-warning">$0.00</div>
+          </div>
+          <div class="card p-4">
+            <div class="text-xs text-muted">Est. Interest Saved</div>
+            <div id="rep-interest-saved" class="text-xl font-bold mt-1 text-success">$0.00</div>
+          </div>
+        </div>
+
+        <div class="card p-4 mb-6">
+          <div class="grid-four-col">
+            <div class="form-group">
+              <label class="form-label">Strategy</label>
+              <select id="rep-strategy" class="form-control form-select">
+                <option value="avalanche">Debt Avalanche (Highest Rate)</option>
+                <option value="snowball">Debt Snowball (Smallest Balance)</option>
+                <option value="custom">Custom Priority</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Monthly Extra Budget</label>
+              <input type="number" step="1" min="0" id="rep-monthly-extra" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">One-Time Extra Payment</label>
+              <input type="number" step="1" min="0" id="rep-onetime-extra" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Simulation Start Date</label>
+              <input type="date" id="rep-start-date" class="form-control">
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-6">
+          <div class="card-header"><h2 class="card-title">Strategy Comparison</h2></div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead><tr><th>Strategy</th><th>Periods</th><th>Debt-Free Date</th><th>Projected Interest</th><th>Est. Savings</th></tr></thead>
+              <tbody id="rep-comparison-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Projected Payoff Order</h2></div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead><tr><th>Order</th><th>Liability</th><th>Actual Balance</th><th>Projected Interest</th><th>Projected Payoff</th></tr></thead>
+              <tbody id="rep-timeline-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="js/core/app.js"></script>
+</body>
+</html>

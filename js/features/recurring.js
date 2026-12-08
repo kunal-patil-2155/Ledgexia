@@ -4,6 +4,7 @@
  */
 
 import { store } from '../core/state.js';
+import { idbEngine } from '../data/indexeddb.js';
 import { CurrencyUtil } from '../utils/currency.js';
 import { FormatUtil } from '../utils/formatting.js';
 import { Toast } from '../components/toast.js';
@@ -11,15 +12,26 @@ import { Toast } from '../components/toast.js';
 export class RecurringFeature {
   static init() {
     this.activeFilter = 'all';
+    this._executions = [];
 
+    this.refreshExecutions();
     this.render();
     this.populateAccountsDropdown();
     this.bindForm();
 
     store.subscribe(() => {
+      this.refreshExecutions();
       this.render();
       this.populateAccountsDropdown();
     });
+  }
+
+  static async refreshExecutions() {
+    try {
+      if (idbEngine.isAvailable()) {
+        this._executions = await idbEngine.getAll('recurring_executions');
+      }
+    } catch {}
   }
 
   static setFilter(filter) {
@@ -104,15 +116,39 @@ export class RecurringFeature {
       return;
     }
 
+    const todayStr = new Date().toISOString().split('T')[0];
     tbody.innerHTML = filtered.map(r => {
       const amt = parseFloat(r.amount) || 0;
       const isPaused = r.status === 'paused';
+      const isCancelled = r.status === 'cancelled';
+      const isDue = r.status === 'active' && r.nextDate && r.nextDate <= todayStr;
       const isIncome = r.type === 'income';
       const acc = accounts.find(a => a.id === r.accountId);
       const accName = acc ? acc.name : 'Primary Account';
+      const execs = (this._executions || []).filter(e => e.recurringId === r.id);
+      const latestExec = execs.sort((a, b) => (b.lastAttemptAt || '').localeCompare(a.lastAttemptAt || ''))[0];
+      const completedCount = execs.filter(e => e.status === 'completed').length;
+      const isProcessing = latestExec?.status === 'processing';
+      const isFailed = latestExec?.status === 'failed';
+      const statusBadge = isCancelled
+        ? '<span class="badge badge-danger">Cancelled</span>'
+        : isPaused
+          ? '<span class="badge badge-neutral">Paused</span>'
+          : isProcessing
+            ? '<span class="badge badge-info">Processing</span>'
+            : isFailed
+              ? `<span class="badge badge-danger" title="${FormatUtil.escapeHTML(latestExec.failureReason || 'Execution failed')}">Failed</span>`
+              : isDue
+                ? '<span class="badge badge-warning">Due</span>'
+                : '<span class="badge badge-success">Scheduled</span>';
+      const execMeta = completedCount > 0
+        ? `<div class="text-xs text-muted">${completedCount} completed</div>`
+        : isFailed
+          ? `<div class="text-xs text-danger">${FormatUtil.escapeHTML(latestExec.failureReason || 'Failed')}</div>`
+          : '';
 
       return `
-        <tr data-recurring-id="${r.id}" class="${isPaused ? 'opacity-50' : ''}">
+        <tr data-recurring-id="${r.id}" class="${(isPaused || isCancelled) ? 'opacity-50' : ''}">
           <td>
             <div class="font-medium text-primary text-sm">${FormatUtil.escapeHTML(r.name)}</div>
             <div class="text-xs text-muted">${FormatUtil.capitalize(r.type || 'subscription')}</div>
@@ -125,14 +161,15 @@ export class RecurringFeature {
           <td class="text-xs text-muted tabular-nums">${FormatUtil.escapeHTML(r.nextDate || '—')}</td>
           <td class="text-xs text-secondary">${FormatUtil.escapeHTML(accName)}</td>
           <td>
-            <span class="badge ${isPaused ? 'badge-neutral' : 'badge-success'}">${isPaused ? 'Paused' : 'Active'}</span>
+            ${statusBadge}
+            ${execMeta}
           </td>
           <td class="text-right">
             <div class="flex justify-end gap-1">
-              <button class="btn btn-ghost btn-xs" data-action="toggle-recurring" data-id="${r.id}" title="${isPaused ? 'Resume schedule' : 'Pause schedule'}">
-                ${isPaused ? 'Resume' : 'Pause'}
-              </button>
+              ${(r.status === 'active' && r.nextDate) ? `<button class="btn btn-primary btn-xs" data-action="execute-recurring-occurrence" data-id="${r.id}" data-date="${FormatUtil.escapeHTML(r.nextDate)}" title="${isFailed ? 'Retry failed occurrence' : 'Execute occurrence'}">${isFailed ? 'Retry' : 'Execute'}</button>` : ''}
+              ${!isCancelled ? `<button class="btn btn-ghost btn-xs" data-action="toggle-recurring" data-id="${r.id}" title="${isPaused ? 'Resume schedule' : 'Pause schedule'}">${isPaused ? 'Resume' : 'Pause'}</button>` : ''}
               <button class="btn btn-ghost btn-xs" data-action="edit-recurring" data-id="${r.id}">Edit</button>
+              ${!isCancelled ? `<button class="btn btn-ghost btn-xs text-warning" data-action="cancel-recurring" data-id="${r.id}">Cancel</button>` : ''}
               <button class="btn btn-ghost btn-xs text-danger" data-action="delete-recurring" data-id="${r.id}">Delete</button>
             </div>
           </td>

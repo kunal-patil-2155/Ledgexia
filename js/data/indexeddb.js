@@ -1,7 +1,7 @@
 /**
  * Ledgexia Enterprise IndexedDB Authoritative Database Engine
  * Implements structured object stores, ACID transactional writes,
- * schema versioning (v2), consistent state hydration, and persistence health telemetry.
+ * schema versioning (v3 with double-entry ledger stores), consistent state hydration, and persistence health telemetry.
  */
 
 import { CONFIG } from '../core/config.js';
@@ -9,7 +9,7 @@ import { CONFIG } from '../core/config.js';
 export class IndexedDBEngine {
   constructor() {
     this.dbName = CONFIG.INDEXED_DB.NAME;
-    this.version = CONFIG.INDEXED_DB.VERSION || 2;
+    this.version = CONFIG.INDEXED_DB.VERSION || 3;
     this.db = null;
     this.healthStatus = 'HEALTHY'; // 'HEALTHY' | 'MIGRATING' | 'DEGRADED' | 'FAILED'
     this.healthDetails = 'IndexedDB engine ready';
@@ -112,6 +112,123 @@ export class IndexedDBEngine {
           // 8. Legacy Cache Store (for backward compatibility)
           if (!db.objectStoreNames.contains('app_cache')) {
             db.createObjectStore('app_cache', { keyPath: 'key' });
+          }
+
+          // 9. Chart of Accounts Store (Phase B v3)
+          if (!db.objectStoreNames.contains('chart_of_accounts')) {
+            const coaStore = db.createObjectStore('chart_of_accounts', { keyPath: 'id' });
+            coaStore.createIndex('by_type', 'type', { unique: false });
+            coaStore.createIndex('by_currency', 'currency', { unique: false });
+            coaStore.createIndex('by_linked_account', 'linkedAccountId', { unique: false });
+          }
+
+          // 10. Double-Entry Journal Entries Store (Phase B v3)
+          if (!db.objectStoreNames.contains('journal_entries')) {
+            const jeStore = db.createObjectStore('journal_entries', { keyPath: 'id' });
+            jeStore.createIndex('by_date', 'date', { unique: false });
+            jeStore.createIndex('by_tx', 'referenceTransactionId', { unique: false });
+            jeStore.createIndex('by_reversal_of', 'reversalOf', { unique: false });
+            jeStore.createIndex('by_currency', 'currency', { unique: false });
+            jeStore.createIndex('by_idempotency_key', 'idempotencyKey', { unique: false });
+          }
+
+          // 11. Journal Postings Store (Phase B v3)
+          if (!db.objectStoreNames.contains('journal_postings')) {
+            const jpStore = db.createObjectStore('journal_postings', { keyPath: 'id' });
+            jpStore.createIndex('by_entry', 'journalEntryId', { unique: false });
+            jpStore.createIndex('by_coa_account', 'coaAccountId', { unique: false });
+            jpStore.createIndex('by_currency', 'currency', { unique: false });
+          }
+
+          // 12. Reconciliations Store (Phase B v3)
+          if (!db.objectStoreNames.contains('reconciliations')) {
+            const recLedgerStore = db.createObjectStore('reconciliations', { keyPath: 'id' });
+            recLedgerStore.createIndex('by_timestamp', 'timestamp', { unique: false });
+            recLedgerStore.createIndex('by_status', 'overallStatus', { unique: false });
+          }
+
+          // 13. Automation Rules Store (Phase D v4)
+          if (!db.objectStoreNames.contains('rules')) {
+            const rulesStore = db.createObjectStore('rules', { keyPath: 'id' });
+            rulesStore.createIndex('by_priority', 'priority', { unique: false });
+            rulesStore.createIndex('by_enabled', 'enabled', { unique: false });
+          }
+
+          // 14. Recurring Executions Store (Phase E1 v5)
+          if (!db.objectStoreNames.contains('recurring_executions')) {
+            const execStore = db.createObjectStore('recurring_executions', { keyPath: 'idempotencyKey' });
+            execStore.createIndex('by_recurring', 'recurringId', { unique: false });
+            execStore.createIndex('by_status', 'status', { unique: false });
+            execStore.createIndex('by_scheduled', 'scheduledDate', { unique: false });
+          }
+
+          // 15. Liabilities Store (Phase E2 v6)
+          if (!db.objectStoreNames.contains('liabilities')) {
+            const liabStore = db.createObjectStore('liabilities', { keyPath: 'id' });
+            liabStore.createIndex('by_type', 'type', { unique: false });
+            liabStore.createIndex('by_status', 'status', { unique: false });
+            liabStore.createIndex('by_currency', 'currency', { unique: false });
+          }
+
+          // 16. Liability Payments Store (Phase E2 v6)
+          if (!db.objectStoreNames.contains('liability_payments')) {
+            const lpStore = db.createObjectStore('liability_payments', { keyPath: 'id' });
+            lpStore.createIndex('by_liability', 'liabilityId', { unique: false });
+            lpStore.createIndex('by_date', 'paymentDate', { unique: false });
+            lpStore.createIndex('by_idempotency', 'idempotencyKey', { unique: false });
+          }
+
+          // 17. EMI Schedules Store (Phase E3 v7)
+          if (!db.objectStoreNames.contains('emi_schedules')) {
+            const emiSchedStore = db.createObjectStore('emi_schedules', { keyPath: 'id' });
+            emiSchedStore.createIndex('by_liability', 'liabilityId', { unique: false });
+            emiSchedStore.createIndex('by_status', 'status', { unique: false });
+            emiSchedStore.createIndex('by_currency', 'currency', { unique: false });
+          }
+
+          // 18. EMI Installments Store (Phase E3 v7)
+          if (!db.objectStoreNames.contains('emi_installments')) {
+            const emiInstStore = db.createObjectStore('emi_installments', { keyPath: 'id' });
+            emiInstStore.createIndex('by_schedule', 'scheduleId', { unique: false });
+            emiInstStore.createIndex('by_due_date', 'dueDate', { unique: false });
+            emiInstStore.createIndex('by_status', 'status', { unique: false });
+          }
+
+          // 19. EMI Payments Store (Phase E3 v7)
+          if (!db.objectStoreNames.contains('emi_payments')) {
+            const emiPayStore = db.createObjectStore('emi_payments', { keyPath: 'id' });
+            emiPayStore.createIndex('by_schedule', 'scheduleId', { unique: false });
+            emiPayStore.createIndex('by_installment', 'installmentId', { unique: false });
+            emiPayStore.createIndex('by_idempotency', 'idempotencyKey', { unique: false });
+          }
+
+          // 20-25. Phase E5 & E6 Stores (v8)
+          if (!db.objectStoreNames.contains('investments')) {
+            const invStore = db.createObjectStore('investments', { keyPath: 'id' });
+            invStore.createIndex('by_category', 'category', { unique: false });
+            invStore.createIndex('by_currency', 'currency', { unique: false });
+            invStore.createIndex('by_status', 'status', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('investment_transactions')) {
+            const invTxStore = db.createObjectStore('investment_transactions', { keyPath: 'id' });
+            invTxStore.createIndex('by_investment', 'investmentId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('investment_valuations')) {
+            const invValStore = db.createObjectStore('investment_valuations', { keyPath: 'id' });
+            invValStore.createIndex('by_investment', 'investmentId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('other_assets')) {
+            const oaStore = db.createObjectStore('other_assets', { keyPath: 'id' });
+            oaStore.createIndex('by_currency', 'currency', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('other_asset_valuations')) {
+            const oaValStore = db.createObjectStore('other_asset_valuations', { keyPath: 'id' });
+            oaValStore.createIndex('by_asset', 'assetId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('net_worth_snapshots')) {
+            const nwStore = db.createObjectStore('net_worth_snapshots', { keyPath: 'id' });
+            nwStore.createIndex('by_currency', 'currency', { unique: false });
+            nwStore.createIndex('by_date', 'snapshotDate', { unique: false });
           }
         };
 

@@ -185,8 +185,25 @@ export class StorageEngine {
       { name: 'recurring', items: statePayload.recurring }
     ];
 
+    if (Array.isArray(statePayload.chartOfAccounts) && db.objectStoreNames.contains('chart_of_accounts')) {
+      storeConfigs.push({ name: 'chart_of_accounts', items: statePayload.chartOfAccounts });
+    }
+    if (Array.isArray(statePayload.journalEntries) && db.objectStoreNames.contains('journal_entries')) {
+      storeConfigs.push({ name: 'journal_entries', items: statePayload.journalEntries });
+      if (db.objectStoreNames.contains('journal_postings')) {
+        const flattenedPostings = [];
+        for (const je of statePayload.journalEntries) {
+          const lines = Array.isArray(je?.postings) ? je.postings : (je?.lines || []);
+          for (const line of lines) {
+            if (line && line.id) flattenedPostings.push(line);
+          }
+        }
+        storeConfigs.push({ name: 'journal_postings', items: flattenedPostings });
+      }
+    }
+
     const storesToLock = storeConfigs
-      .filter(c => Array.isArray(c.items))
+      .filter(c => Array.isArray(c.items) && db.objectStoreNames.contains(c.name))
       .map(c => c.name);
 
     if (storesToLock.length === 0) return true;
@@ -395,13 +412,34 @@ export class StorageEngine {
       throw new Error('Cannot export authoritative backup: IndexedDB is unavailable');
     }
 
-    const [accounts, transactions, budgets, goals, recurring, meta] = await Promise.all([
+    const db = await idbEngine.open();
+    const safeGetAll = (storeName) =>
+      db.objectStoreNames.contains(storeName) ? idbEngine.getAll(storeName) : Promise.resolve([]);
+
+    const [accounts, transactions, budgets, goals, recurring, meta, chartOfAccounts, journalEntries, reconciliations, auditEvents, rules, recurring_executions, liabilities, liability_payments, emi_schedules, emi_installments, emi_payments, investments, investment_transactions, investment_valuations, other_assets, other_asset_valuations, net_worth_snapshots] = await Promise.all([
       idbEngine.getAll('accounts'),
       idbEngine.getAll('transactions'),
       idbEngine.getAll('budgets'),
       idbEngine.getAll('goals'),
       idbEngine.getAll('recurring'),
-      idbEngine.getAll('meta')
+      idbEngine.getAll('meta'),
+      safeGetAll('chart_of_accounts'),
+      safeGetAll('journal_entries'),
+      safeGetAll('reconciliations'),
+      safeGetAll('audit_events'),
+      safeGetAll('rules'),
+      safeGetAll('recurring_executions'),
+      safeGetAll('liabilities'),
+      safeGetAll('liability_payments'),
+      safeGetAll('emi_schedules'),
+      safeGetAll('emi_installments'),
+      safeGetAll('emi_payments'),
+      safeGetAll('investments'),
+      safeGetAll('investment_transactions'),
+      safeGetAll('investment_valuations'),
+      safeGetAll('other_assets'),
+      safeGetAll('other_asset_valuations'),
+      safeGetAll('net_worth_snapshots')
     ]);
 
     const collections = { accounts, transactions, budgets, goals, recurring };
@@ -427,6 +465,7 @@ export class StorageEngine {
 
     return {
       schemaVersion: 2,
+      ledgerSchemaVersion: 3,
       exportedAt: new Date().toISOString(),
       authoritativeSource: 'indexeddb',
       counts: {
@@ -434,18 +473,52 @@ export class StorageEngine {
         transactions: transactions.length,
         budgets: budgets.length,
         goals: goals.length,
-        recurring: recurring.length
+        recurring: recurring.length,
+        chartOfAccounts: chartOfAccounts.length,
+        journalEntries: journalEntries.length,
+        reconciliations: reconciliations.length,
+        rules: rules.length,
+        recurring_executions: recurring_executions.length,
+        liabilities: liabilities.length,
+        liability_payments: liability_payments.length,
+        emi_schedules: emi_schedules.length,
+        emi_installments: emi_installments.length,
+        emi_payments: emi_payments.length,
+        investments: investments.length,
+        investment_transactions: investment_transactions.length,
+        investment_valuations: investment_valuations.length,
+        other_assets: other_assets.length,
+        other_asset_valuations: other_asset_valuations.length,
+        net_worth_snapshots: net_worth_snapshots.length
       },
       accounts,
       transactions,
       budgets,
       goals,
       recurring,
+      chartOfAccounts,
+      journalEntries,
+      reconciliations,
+      auditEvents,
+      rules,
+      recurring_executions,
+      liabilities,
+      liability_payments,
+      emi_schedules,
+      emi_installments,
+      emi_payments,
+      investments,
+      investment_transactions,
+      investment_valuations,
+      other_assets,
+      other_asset_valuations,
+      net_worth_snapshots,
       settings,
       user: metadata.user || null,
       meta: {
         migrationStatus: metaMap.migration_status || null,
         authoritativeStore: metaMap.authoritative_store || null,
+        accountingConfig: metaMap.accounting_config || null,
         quarantinedOrphansCount: metaMap.quarantined_orphans?.count || 0
       }
     };
@@ -501,6 +574,111 @@ export class StorageEngine {
    * Import app state payload dump
    * @param {string|Object} payload
    */
+  async persistEntityTransaction(options = {}) {
+    const { stores = [], operation, versionUpdate = false, notification = true } = options;
+    if (!Array.isArray(stores) || stores.length === 0) {
+      return { success: false, committed: false, error: 'No stores declared' };
+    }
+    if (typeof operation !== 'function') {
+      return { success: false, committed: false, error: 'operation must be a function' };
+    }
+    const uniqueStores = Array.from(new Set(stores));
+    if (versionUpdate && !uniqueStores.includes('meta')) {
+      return { success: false, committed: false, error: 'meta store required for versionUpdate' };
+    }
+    const coord = (typeof window !== 'undefined' && window.crossTabCoordinator) ? window.crossTabCoordinator : null;
+
+    const run = async () => {
+      if (!idbEngine.isAvailable()) {
+        return { success: false, committed: false, error: 'IndexedDB unavailable' };
+      }
+      const db = await idbEngine.open();
+      for (const s of uniqueStores) {
+        if (!db.objectStoreNames.contains(s)) {
+          return { success: false, committed: false, error: `Unknown store: ${s}` };
+        }
+      }
+      return new Promise((resolve) => {
+        let settled = false;
+        let tx;
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          try { if (tx) tx.abort(); } catch {}
+          resolve({ success: false, committed: false, error: (err && err.message) ? err.message : String(err) });
+        };
+        try {
+          tx = db.transaction(uniqueStores, 'readwrite');
+          const assertDeclared = (store) => {
+            if (!uniqueStores.includes(store)) throw new Error(`Undeclared store: ${store}`);
+          };
+          const ctx = {
+            get: (store, key, cb) => {
+              assertDeclared(store);
+              const s = tx.objectStore(store);
+              const req = s.get(key);
+              req.onsuccess = () => cb(null, req.result);
+              req.onerror = () => cb(req.error || tx.error);
+            },
+            put: (store, record) => { assertDeclared(store); return tx.objectStore(store).put(record); },
+            add: (store, record) => { assertDeclared(store); return tx.objectStore(store).add(record); },
+            delete: (store, key) => { assertDeclared(store); return tx.objectStore(store).delete(key); },
+            abort: (reason) => { try { tx.abort(); } catch {} }
+          };
+          if (versionUpdate) {
+            ctx.get('meta', 'workspace_version', (err, val) => {
+              if (err) { fail(err); return; }
+              const next = (val && Number.isFinite(val.version)) ? val.version + 1 : 1;
+              ctx._nextVersion = next;
+              ctx.put('meta', {
+                key: 'workspace_version',
+                version: next,
+                lastTabId: (typeof window !== 'undefined' && window.crossTabCoordinator) ? window.crossTabCoordinator.tabId : 'unknown',
+                lastDomain: 'persistEntityTransaction',
+                updatedAt: new Date().toISOString()
+              });
+            });
+          }
+          try {
+            operation(ctx);
+          } catch (e) {
+            fail(e);
+            return;
+          }
+          tx.oncomplete = () => {
+            if (settled) return;
+            settled = true;
+            const version = (versionUpdate) ? (ctx._nextVersion || null) : null;
+            resolve({ success: true, committed: true, version, notificationSent: false });
+          };
+          tx.onerror = () => fail(tx.error);
+          tx.onabort = () => fail(tx.error || new Error('Transaction aborted'));
+        } catch (err) {
+          fail(err);
+        }
+      });
+    };
+
+    const lockedRun = coord && typeof coord.withWriteLock === 'function'
+      ? () => coord.withWriteLock('persistEntityTransaction', run)
+      : run;
+
+    const result = await lockedRun();
+
+    // version increment handling: if versionUpdate, the operation callback is expected to have read/incremented via meta store using ctx.get/put.
+    // notification
+    if (result.committed && notification && coord && typeof coord.broadcastCommit === 'function') {
+      try {
+        coord.broadcastCommit('workspace', result.version || coord.knownVersion || 0, 'mutation');
+        result.notificationSent = true;
+      } catch (e) {
+        result.notificationSent = false;
+        result.notificationError = e && e.message ? e.message : String(e);
+      }
+    }
+    return result;
+  }
+
   importData(payload) {
     try {
       const dataObj = typeof payload === 'string' ? JSON.parse(payload) : payload;

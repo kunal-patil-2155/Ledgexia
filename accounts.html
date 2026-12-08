@@ -225,6 +225,33 @@
           </div>
         </section>
 
+        <!-- Phase B: Double-Entry Ledger, Chart of Accounts & Reconciliation -->
+        <section class="card mb-6" id="accounting-integrity-section">
+          <div class="card-header flex justify-between items-center flex-wrap gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="card-title">General Ledger & Financial Integrity</h2>
+                <span class="badge badge-brand" id="accounting-stage-badge">Stage 1: Dual-Write Shadow</span>
+                <span class="badge badge-success" id="reconciliation-status-badge">PASSED</span>
+              </div>
+              <p class="card-subtitle">Double-entry journal, 5-class chart of accounts, and integer minor-unit reconciliation</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button class="btn btn-secondary btn-sm active" data-action="switch-accounting-tab" data-tab="reconciliation">Reconciliation</button>
+              <button class="btn btn-secondary btn-sm" data-action="switch-accounting-tab" data-tab="coa">Chart of Accounts</button>
+              <button class="btn btn-secondary btn-sm" data-action="switch-accounting-tab" data-tab="journal">Journal Ledger</button>
+              <button class="btn btn-secondary btn-sm" data-action="run-reconciliation">Run Reconciliation</button>
+              <button class="btn btn-primary btn-sm" id="toggle-derived-balances-btn" data-action="toggle-derived-balances">Enable Stage 3 Derived Balances</button>
+            </div>
+          </div>
+
+          <div id="accounting-integrity-warning" class="p-3 mb-4 rounded-md border border-danger text-sm text-danger" style="display: none; background: rgba(244, 63, 94, 0.08);"></div>
+
+          <div id="accounting-ledger-panel">
+            <!-- Dynamically rendered by AccountsFeature.renderAccountingLedger() -->
+          </div>
+        </section>
+
       </main>
     </div>
   </div>

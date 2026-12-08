@@ -8,9 +8,11 @@ import { Modal } from '../components/modal.js';
 import { Toast } from '../components/toast.js';
 import { CurrencyUtil } from '../utils/currency.js';
 import { FormatUtil } from '../utils/formatting.js';
+import { ReviewManager } from './transactions/review-manager.js';
 
 export class TransactionsFeature {
   static init() {
+    this.currentView = 'all'; // 'all' | 'review'
     this.filterCategory = 'all';
     this.filterType = 'all';
     this.searchQuery = '';
@@ -30,7 +32,37 @@ export class TransactionsFeature {
     if (!container) return;
 
     const state = store.getState();
-    let transactions = [...(state.transactions || [])];
+    const allTxs = state.transactions || [];
+    const reviewQueue = ReviewManager.getReviewQueue(allTxs, state.accounts || []);
+
+    // Update review inbox badge in DOM
+    const badgeEl = document.getElementById('review-inbox-badge');
+    if (badgeEl) {
+      if (reviewQueue.length > 0) {
+        badgeEl.textContent = String(reviewQueue.length);
+        badgeEl.style.display = 'inline-block';
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+
+    // Update tab button styles and description
+    const allBtn = document.getElementById('view-all-tx-btn');
+    const revBtn = document.getElementById('view-review-tx-btn');
+    const modeDescEl = document.getElementById('view-mode-description');
+    if (allBtn && revBtn) {
+      if (this.currentView === 'review') {
+        allBtn.className = 'btn btn-sm btn-secondary';
+        revBtn.className = 'btn btn-sm btn-primary';
+        if (modeDescEl) modeDescEl.textContent = `Review Inbox: ${reviewQueue.length} transaction(s) requiring review or action.`;
+      } else {
+        allBtn.className = 'btn btn-sm btn-primary';
+        revBtn.className = 'btn btn-sm btn-secondary';
+        if (modeDescEl) modeDescEl.textContent = 'Showing all historical ledger transactions.';
+      }
+    }
+
+    let transactions = this.currentView === 'review' ? [...reviewQueue] : [...allTxs];
 
     if (this.filterType !== 'all') {
       transactions = transactions.filter(tx => tx.type === this.filterType);
@@ -43,8 +75,8 @@ export class TransactionsFeature {
     if (this.searchQuery) {
       const q = this.searchQuery.toLowerCase();
       transactions = transactions.filter(tx =>
-        tx.description.toLowerCase().includes(q) ||
-        tx.category.toLowerCase().includes(q)
+        (tx.description || '').toLowerCase().includes(q) ||
+        (tx.category || '').toLowerCase().includes(q)
       );
     }
 
@@ -70,13 +102,20 @@ export class TransactionsFeature {
     const paginatedItems = transactions.slice(startIndex, startIndex + this.pageSize);
 
     if (paginatedItems.length === 0) {
+      const emptyMsg = this.currentView === 'review'
+        ? 'No transactions require review at this time. All entries are categorized and approved!'
+        : 'No transaction records found matching your filters.';
       container.innerHTML = `
         <tr>
           <td colspan="6" class="text-center py-8 text-muted">
-            No transaction records found matching your filters.
+            ${emptyMsg}
           </td>
         </tr>
       `;
+      const pageLabel = document.getElementById('pagination-info');
+      if (pageLabel) {
+        pageLabel.textContent = `Page 1 of 1 (0 total records)`;
+      }
       return;
     }
 
@@ -88,31 +127,77 @@ export class TransactionsFeature {
       const isIncome = tx.type === 'income';
       const amountStr = privacy ? '••••••' : CurrencyUtil.format(tx.amount, currency);
       const sign = isIncome ? '+' : (tx.type === 'transfer' ? '⇄' : '-');
-      const badgeClass = isIncome ? 'badge-success' : 'badge-neutral';
       const escapedDesc = FormatUtil.escapeHTML(tx.description);
       const escapedCategory = FormatUtil.escapeHTML(tx.category);
       const accountLabel = FormatUtil.escapeHTML(tx.account || tx.accountId || 'Checking');
 
-      html += `
-        <tr data-action="view-transaction-detail" data-id="${tx.id}" style="cursor: pointer;">
-          <td class="font-medium">${FormatUtil.escapeHTML(tx.date)}</td>
-          <td>
-            <div class="font-medium text-primary">${escapedDesc}</div>
-            <div class="text-xs text-muted">${accountLabel}</div>
-          </td>
-          <td><span class="badge ${badgeClass}">${escapedCategory}</span></td>
-          <td><span class="badge badge-subtle">${FormatUtil.escapeHTML(tx.status || 'cleared')}</span></td>
-          <td class="text-right font-bold ${isIncome ? 'text-success' : 'text-primary'}">
-            ${sign} ${amountStr}
-          </td>
-          <td class="text-right">
-            <div class="flex justify-end gap-1">
-              <button class="btn btn-ghost btn-xs" data-action="edit-transaction-record" data-id="${tx.id}" title="Edit record">Edit</button>
-              <button class="btn btn-ghost btn-sm" data-action="delete-transaction-record" data-id="${tx.id}" title="Delete record">&times;</button>
-            </div>
-          </td>
-        </tr>
-      `;
+      if (this.currentView === 'review') {
+        let flagBadge = '<span class="badge badge-warning">Needs Review</span>';
+        if (tx.flagReason === 'potential_duplicate') {
+          flagBadge = '<span class="badge badge-danger">Duplicate Candidate</span>';
+        } else if (tx.flagReason === 'uncategorized') {
+          flagBadge = '<span class="badge badge-warning">Uncategorized</span>';
+        } else if (tx.flagReason === 'suspicious_activity') {
+          flagBadge = '<span class="badge badge-brand">Suspicious</span>';
+        } else if (tx.flagReason === 'rule_flagged') {
+          flagBadge = '<span class="badge badge-neutral">Rule Flagged</span>';
+        }
+
+        let actionButtons = '';
+        if (tx.flagReason === 'potential_duplicate') {
+          const primId = tx.duplicateMatch?.primaryId || '';
+          actionButtons = `
+            <button class="btn btn-primary btn-xs" data-action="open-resolve-duplicate" data-id="${tx.id}" data-primary-id="${primId}">Resolve</button>
+          `;
+        } else {
+          actionButtons = `
+            <button class="btn btn-primary btn-xs" data-action="categorize-review-tx" data-id="${tx.id}">Categorize</button>
+            <button class="btn btn-ghost btn-xs" data-action="approve-review-tx" data-id="${tx.id}" title="Approve Transaction">Approve</button>
+          `;
+        }
+
+        html += `
+          <tr data-action="view-transaction-detail" data-id="${tx.id}" style="cursor: pointer;">
+            <td class="font-medium">${FormatUtil.escapeHTML(tx.date)}</td>
+            <td>
+              <div class="font-medium text-primary">${escapedDesc}</div>
+              <div class="text-xs text-muted">${accountLabel} &bull; ${FormatUtil.escapeHTML(tx.flagDetails || '')}</div>
+            </td>
+            <td>${flagBadge}</td>
+            <td><span class="badge badge-subtle">${FormatUtil.escapeHTML(tx.reviewStatus || 'needs_review')}</span></td>
+            <td class="text-right font-bold ${isIncome ? 'text-success' : 'text-primary'}">
+              ${sign} ${amountStr}
+            </td>
+            <td class="text-right">
+              <div class="flex justify-end gap-1">
+                ${actionButtons}
+              </div>
+            </td>
+          </tr>
+        `;
+      } else {
+        const badgeClass = isIncome ? 'badge-success' : 'badge-neutral';
+        html += `
+          <tr data-action="view-transaction-detail" data-id="${tx.id}" style="cursor: pointer;">
+            <td class="font-medium">${FormatUtil.escapeHTML(tx.date)}</td>
+            <td>
+              <div class="font-medium text-primary">${escapedDesc}</div>
+              <div class="text-xs text-muted">${accountLabel}</div>
+            </td>
+            <td><span class="badge ${badgeClass}">${escapedCategory}</span></td>
+            <td><span class="badge badge-subtle">${FormatUtil.escapeHTML(tx.status || 'cleared')}</span></td>
+            <td class="text-right font-bold ${isIncome ? 'text-success' : 'text-primary'}">
+              ${sign} ${amountStr}
+            </td>
+            <td class="text-right">
+              <div class="flex justify-end gap-1">
+                <button class="btn btn-ghost btn-xs" data-action="edit-transaction-record" data-id="${tx.id}" title="Edit record">Edit</button>
+                <button class="btn btn-ghost btn-sm" data-action="delete-transaction-record" data-id="${tx.id}" title="Delete record">&times;</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
     });
 
     container.innerHTML = html;
@@ -121,6 +206,188 @@ export class TransactionsFeature {
     if (pageLabel) {
       pageLabel.textContent = `Page ${this.currentPage} of ${totalPages} (${totalItems} total records)`;
     }
+  }
+
+  static switchView(view) {
+    this.currentView = view || 'all';
+    this.currentPage = 1;
+    this.render();
+  }
+
+  static async approveTransaction(id) {
+    const res = await store.editTransactionAsync(id, {
+      reviewStatus: 'approved',
+      flagReason: null
+    });
+    if (res && res.success) {
+      Toast.show({
+        type: 'success',
+        title: 'Transaction Approved',
+        message: 'Transaction marked approved in ledger.'
+      });
+    } else {
+      Toast.show({
+        type: 'error',
+        title: 'Approval Failed',
+        message: res?.error || 'Failed to approve transaction.'
+      });
+    }
+  }
+
+  static openResolveDuplicateModal(duplicateId, primaryId) {
+    const state = store.getState();
+    const dupTx = (state.transactions || []).find(t => t.id === duplicateId);
+    const primTx = (state.transactions || []).find(t => t.id === primaryId);
+    if (!dupTx) return;
+
+    Modal.openCustom('Resolve Duplicate Transaction', `
+      <div class="mb-4">
+        <p class="text-sm mb-3">The following transactions appear to be potential duplicates:</p>
+        <div class="card p-3 mb-2 bg-subtle">
+          <div class="text-xs font-bold text-muted mb-1">Primary Transaction</div>
+          <div class="flex justify-between font-medium">
+            <span>${FormatUtil.escapeHTML(primTx ? primTx.description : 'Primary Record')} (${FormatUtil.escapeHTML(primTx ? primTx.date : '')})</span>
+            <span>$${primTx ? Number(primTx.amount).toFixed(2) : '0.00'}</span>
+          </div>
+        </div>
+        <div class="card p-3 mb-3 bg-subtle border-warning">
+          <div class="text-xs font-bold text-warning mb-1">Candidate Duplicate</div>
+          <div class="flex justify-between font-medium">
+            <span>${FormatUtil.escapeHTML(dupTx.description)} (${FormatUtil.escapeHTML(dupTx.date)})</span>
+            <span>$${Number(dupTx.amount).toFixed(2)}</span>
+          </div>
+        </div>
+        <div class="text-xs text-muted mb-4">
+          Choose how you wish to resolve this duplicate:
+        </div>
+        <div class="flex-col gap-2">
+          <button class="btn btn-secondary w-full text-left p-3 mb-2" id="btn-resolve-keep-both">
+            <strong>1. Keep Both:</strong> Confirm both transactions are legitimate separate events and approve them.
+          </button>
+          <button class="btn btn-secondary w-full text-left p-3 mb-2" id="btn-resolve-exclude">
+            <strong>2. Exclude Duplicate:</strong> Mark candidate duplicate as excluded via an immutable journal reversal.
+          </button>
+          <button class="btn btn-secondary w-full text-left p-3 mb-2" id="btn-resolve-merge">
+            <strong>3. Merge Details:</strong> Transfer tags and notes into primary record and exclude duplicate via reversal.
+          </button>
+        </div>
+      </div>
+      <div id="resolve-dup-error" class="text-xs text-danger mb-3" style="display: none;"></div>
+      <div class="flex justify-end">
+        <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      </div>
+    `, (modalEl) => {
+      const errEl = modalEl.querySelector('#resolve-dup-error');
+      const handleResolution = async (resolutionType) => {
+        const res = await ReviewManager.resolveDuplicate(duplicateId, primaryId, resolutionType, store);
+        if (res && res.success) {
+          Modal.closeCustom();
+          Toast.show({
+            type: 'success',
+            title: 'Duplicate Resolved',
+            message: res.message
+          });
+        } else {
+          const errMsg = res?.error || 'Failed to resolve duplicate.';
+          if (errEl) {
+            errEl.textContent = errMsg;
+            errEl.style.display = 'block';
+          }
+        }
+      };
+
+      modalEl.querySelector('#btn-resolve-keep-both')?.addEventListener('click', () => handleResolution('keep_both'));
+      modalEl.querySelector('#btn-resolve-exclude')?.addEventListener('click', () => handleResolution('exclude'));
+      modalEl.querySelector('#btn-resolve-merge')?.addEventListener('click', () => handleResolution('merge'));
+    });
+  }
+
+  static openCategorizeModal(id) {
+    const tx = (store.getState().transactions || []).find(t => t.id === id);
+    if (!tx) return;
+
+    Modal.openCustom('Categorize & Review Transaction', `
+      <form id="categorize-review-form">
+        <div class="card p-3 mb-3 bg-subtle">
+          <div class="flex justify-between font-medium mb-1">
+            <span>${FormatUtil.escapeHTML(tx.description)}</span>
+            <span>$${Number(tx.amount).toFixed(2)}</span>
+          </div>
+          <div class="text-xs text-muted">${FormatUtil.escapeHTML(tx.date)} &bull; ${FormatUtil.escapeHTML(tx.account || 'Checking')}</div>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">Category</label>
+          <select id="cat-review-select" class="form-control form-select" required>
+            <option value="Groceries" ${tx.category === 'Groceries' ? 'selected' : ''}>Groceries</option>
+            <option value="Dining & Social" ${tx.category === 'Dining & Social' ? 'selected' : ''}>Dining & Social</option>
+            <option value="Housing & Rent" ${tx.category === 'Housing & Rent' ? 'selected' : ''}>Housing & Rent</option>
+            <option value="Utilities" ${tx.category === 'Utilities' ? 'selected' : ''}>Utilities</option>
+            <option value="Infrastructure" ${tx.category === 'Infrastructure' ? 'selected' : ''}>Infrastructure</option>
+            <option value="Software & Hardware" ${tx.category === 'Software & Hardware' ? 'selected' : ''}>Software & Hardware</option>
+            <option value="Transportation" ${tx.category === 'Transportation' ? 'selected' : ''}>Transportation</option>
+            <option value="Entertainment" ${tx.category === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
+            <option value="Income" ${tx.category === 'Income' ? 'selected' : ''}>Income</option>
+            <option value="General" ${tx.category === 'General' ? 'selected' : ''}>General</option>
+          </select>
+        </div>
+        <div class="form-group mb-4">
+          <label class="flex items-center gap-2 cursor-pointer text-sm">
+            <input type="checkbox" id="cat-save-as-rule" checked>
+            <span>Always categorize "<strong>${FormatUtil.escapeHTML(tx.description)}</strong>" as this category (Save as Rule)</span>
+          </label>
+        </div>
+        <div id="cat-review-error" class="text-xs text-danger mb-3" style="display: none;"></div>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+          <button type="submit" id="cat-review-submit-btn" class="btn btn-primary btn-sm">Confirm & Approve</button>
+        </div>
+      </form>
+    `, (modalEl) => {
+      const form = modalEl.querySelector('#categorize-review-form');
+      const errEl = modalEl.querySelector('#cat-review-error');
+      const submitBtn = modalEl.querySelector('#cat-review-submit-btn');
+
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const selectedCategory = modalEl.querySelector('#cat-review-select').value;
+          const saveAsRule = modalEl.querySelector('#cat-save-as-rule').checked;
+
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) errEl.style.display = 'none';
+
+          const editRes = await store.editTransactionAsync(id, {
+            category: selectedCategory,
+            reviewStatus: 'approved',
+            flagReason: null
+          });
+
+          if (editRes && editRes.success) {
+            if (saveAsRule) {
+              await store.addRuleAsync({
+                name: `Auto-categorize ${tx.description}`,
+                priority: 10,
+                conditions: [{ field: 'description', operator: 'contains', value: tx.description }],
+                actions: [{ type: 'set_category', value: selectedCategory }]
+              });
+            }
+            Modal.closeCustom();
+            Toast.show({
+              type: 'success',
+              title: 'Transaction Categorized',
+              message: `Updated category to "${selectedCategory}" and marked approved.`
+            });
+          } else {
+            if (submitBtn) submitBtn.disabled = false;
+            const errMsg = editRes?.error || 'Failed to update transaction category.';
+            if (errEl) {
+              errEl.textContent = errMsg;
+              errEl.style.display = 'block';
+            }
+          }
+        });
+      }
+    });
   }
 
   static _buildAccountOptions(selectedIdOrName = '') {

@@ -118,8 +118,21 @@
               <option value="Infrastructure">Infrastructure</option>
               <option value="Utilities">Utilities</option>
             </select>
+            <button class="btn btn-secondary" data-action="open-rules-manager" title="Configure Automation Rules"><span>⚡ Rules</span></button>
             <button class="btn btn-secondary" data-action="import-csv"><span>Import CSV</span></button>
             <button class="btn btn-secondary" data-action="export-ledger"><span>Export CSV</span></button>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-center mb-4">
+          <div class="tab-group flex gap-2">
+            <button id="view-all-tx-btn" class="btn btn-sm btn-primary" data-action="switch-ledger-view" data-view="all">All Records</button>
+            <button id="view-review-tx-btn" class="btn btn-sm btn-secondary" data-action="switch-ledger-view" data-view="review">
+              Review Inbox <span id="review-inbox-badge" class="badge badge-warning text-xs ml-1" style="display: none;">0</span>
+            </button>
+          </div>
+          <div class="text-xs text-muted" id="view-mode-description">
+            Showing all historical ledger transactions.
           </div>
         </div>
 
