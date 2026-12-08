@@ -1,143 +1,345 @@
 # Ledgexia
 
-> **Local-First Personal Finance & Double-Entry Accounting Intelligence Hub (V1.0)**
+### Your Personal Finance & Accounting Intelligence Hub
 
-Ledgexia is a privacy-first, local-first personal finance application built with **HTML5**, **CSS3**, and **Vanilla JavaScript (ES Modules)**, backed by **IndexedDB (v8)** as the sole authoritative financial database.
+**A privacy-first, local-first personal finance application built with Vanilla JavaScript.**
 
----
+[![Live Demo](https://img.shields.io/badge/Live-Demo-success)](https://ledgexia.vercel.app)
+[![Version](https://img.shields.io/badge/Version-1.0-blue)](https://github.com/kunal-patil-2155/Ledgexia)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-yellow)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 
-## 1. Project Overview
-
-Ledgexia runs entirely in the browser with zero mandatory cloud services, zero user registration, and zero paid APIs. All financial ledgers, double-entry journals, budgets, goals, recurring schedules, liabilities, EMIs, investments, and net-worth snapshots are stored locally on the user's device.
-
----
-
-## 2. Key Features
-
-- **Accounts & Double-Entry Accounting (Phase B):** Asset and liability accounts, Chart of Accounts, balanced journal entries & postings in integer minor units, immutable reversals, and Stage 2 reconciliation (`DERIVED_BALANCES_ENABLED === false`).
-- **Cross-Tab Concurrency (Phase C):** Web Locks API with IndexedDB fallback leases, `BroadcastChannel` synchronization, and atomic `workspace_version` updates.
-- **Financial Planning & Automation (Phase D):** Period-aware budgets (weekly/monthly/quarterly/custom, rollover policies, pace), savings goals with milestones, automation rules engine, and Transaction Review Inbox.
-- **Recurring Finance (Phase E1):** Deterministic `recurringId:occurrenceDate` execution, lease ownership, crash recovery, and atomic journal posting.
-- **Debt & Liability Management (Phase E2):** Credit cards, personal loans, borrowed money, and custom liabilities with split Principal + Interest + Fees repayments and credit-card purchase accounting.
-- **EMI Management (Phase E3):** Reducing-balance and zero-interest amortization schedules, partial payments, early principal payments, and schedule lifecycle controls.
-- **Repayment Strategies (Phase E4):** Pure, deterministic Debt Avalanche, Debt Snowball, and Custom Priority simulations without mutating actual balances.
-- **Investment Tracking (Phase E5):** Manual portfolio tracking (stocks, mutual funds, ETFs, fixed deposits, bonds, gold), partial/full sales with proportional cost basis, and manual valuation history.
-- **Net Worth Management (Phase E6):** Consolidated `Assets - Liabilities` across cash/bank accounts, active E5 investments, E6 other assets, and E2 liabilities (without double-counting E3 EMIs), plus immutable historical snapshots.
+**Live Application:** https://ledgexia.vercel.app
 
 ---
 
-## 3. Technology Stack
+## Overview
 
-- **Frontend:** HTML5, CSS3 (Dark & Light themes), Vanilla JavaScript ES Modules, Native SVG Charts
-- **Persistence:** IndexedDB (`LedgexiaDB` v8, 25 object stores), `localStorage` (theme, preferences, and bootstrap metadata only)
-- **Concurrency & Offline:** Web Locks API, `BroadcastChannel`, Service Worker (`service-worker.js`), Web App Manifest (`manifest.json`)
-- **Dev Server & Testing:** Node.js static server (`server.mjs`), Puppeteer + headless Chrome
+Ledgexia is a local-first personal finance application designed to help individuals manage their financial activities through a unified interface.
 
----
+It combines personal finance management with double-entry accounting principles, financial planning, debt management, investment tracking, and net-worth analysis.
 
-## 4. Architecture Overview
+Built using HTML5, CSS3, and Vanilla JavaScript ES Modules, Ledgexia uses IndexedDB as its authoritative financial database.
 
-- `js/core/`: `app.js` (bootstrap & action dispatcher), `config.js` (IDB v8 config & `ACCOUNTING.DERIVED_BALANCES_ENABLED: false`), `state.js` (reactive store).
-- `js/data/`: `indexeddb.js`, `storage.js` (`persistEntityTransaction()` & `exportAuthoritativeData()`), `cross-tab.js`, `backup.js`, `importer.js`.
-- `js/accounting/`: `chart-of-accounts.js`, `journal-engine.js`, `reconciliation.js`.
-- `js/features/`: Feature controllers and pure engines for `budgets/`, `goals/`, `rules/`, `transactions/`, `recurring-execution.js`, `liabilities/`, `emi/`, `repayment/`, `investments/`, and `networth/`.
+### Core Principles
 
----
-
-## 5. Financial Accounting Architecture
-
-- **Integer Minor Units:** All persisted monetary amounts are stored as integer minor units (e.g., cents/paise) to prevent floating-point drift.
-- **Double-Entry Invariant:** Every financial transaction validates `debits === credits` before persistence.
-- **Immutable History:** Deletions and exclusions append `REVERSAL` journal entries rather than erasing historical records.
-- **Derived Balances:** `CONFIG.ACCOUNTING.DERIVED_BALANCES_ENABLED` remains `false` in V1.0.
+- **Privacy-first:** Financial records remain on the user's device.
+- **Local-first:** No mandatory cloud services or user registration.
+- **Accounting integrity:** Financial transactions follow double-entry accounting principles.
+- **Offline support:** Progressive Web App functionality supports offline access.
+- **Dependency-conscious:** The application uses native browser technologies instead of a frontend framework.
 
 ---
 
-## 6. Persistence and Data Management
+## Features
 
-- **Authoritative Store:** IndexedDB (`LedgexiaDB` v8) is the single source of truth.
-- **Atomic Commits:** `StorageEngine.persistEntityTransaction()` enforces declared stores, coordinates Web Locks, and increments `meta.workspace_version` inside the same IndexedDB transaction.
-- **localStorage Role:** Limited to UI preferences (`ledgexia_theme`, `ledgexia_preferences`), demo flags, and hypothetical E4 scenario presets.
+### 1. Personal Finance Management
+- Financial account management.
+- Income and expense tracking.
+- Transaction categorization.
+- Transaction review inbox.
+- Recurring financial transactions.
+
+### 2. Double-Entry Accounting
+- Chart of Accounts.
+- Asset and liability accounts.
+- Balanced journal entries and postings.
+- Integer minor-unit monetary storage.
+- Immutable reversal entries.
+- Accounting reconciliation support.
+
+### 3. Budgeting and Financial Planning
+- Weekly, monthly, quarterly, and custom-period budgets.
+- Budget rollover policies.
+- Budget pace tracking.
+- Savings goals and milestones.
+- Financial automation rules.
+
+### 4. Debt and EMI Management
+- Credit card management.
+- Personal loans and borrowed money.
+- Custom liabilities.
+- Principal, interest, and fee separation.
+- Reducing-balance EMI schedules.
+- Zero-interest amortization schedules.
+- Partial and early principal repayments.
+
+### 5. Debt Repayment Strategies
+- Debt Avalanche.
+- Debt Snowball.
+- Custom Priority.
+- Deterministic repayment simulations.
+
+### 6. Investment Tracking
+- Stocks.
+- Mutual funds.
+- ETFs.
+- Fixed deposits.
+- Bonds.
+- Gold.
+- Partial and full investment sales.
+- Manual valuation history.
+
+### 7. Net-Worth Management
+- Consolidated asset tracking.
+- Liability tracking.
+- Net-worth calculations.
+- Historical net-worth snapshots.
+
+### 8. Analytics and Intelligence
+- Financial analytics.
+- Reports.
+- Financial intelligence interface.
+- Native SVG charts.
 
 ---
 
-## 7. Feature / Module Overview (15 Main Pages + Entry)
+## Application Pages
 
-- `index.html` (entry redirect) & `dashboard.html`
-- `accounts.html`, `transactions.html`, `budgets.html`, `goals.html`, `recurring.html`
-- `liabilities.html`, `emi.html`, `repayment.html`, `investments.html`, `net-worth.html`
-- `analytics.html`, `reports.html`, `intelligence.html`, `settings.html`
+Ledgexia includes the following primary application pages:
+
+| Page | Purpose |
+|---|---|
+| Dashboard | Financial overview |
+| Accounts | Account management |
+| Transactions | Income and expense tracking |
+| Budgets | Budget planning |
+| Goals | Savings goals |
+| Recurring | Recurring transactions |
+| Liabilities | Debt management |
+| EMI | EMI schedules |
+| Repayment | Debt repayment strategies |
+| Investments | Investment tracking |
+| Net Worth | Net-worth management |
+| Analytics | Financial analysis |
+| Reports | Financial reports |
+| Intelligence | Financial intelligence |
+| Settings | Application preferences |
 
 ---
 
-## 8. PWA and Offline Functionality
+## Technology Stack
 
-- `manifest.json`: Standalone display mode, `start_url: "./dashboard.html"`, SVG icon (`assets/icons/icon.svg`).
-- `service-worker.js`: Network-First caching with `PRECACHE_ASSETS` covering all 15 main application pages for offline navigation.
+| Technology | Purpose |
+|---|---|
+| HTML5 | Application structure |
+| CSS3 | Styling and responsive interface |
+| Vanilla JavaScript | Application logic |
+| ES Modules | Modular architecture |
+| IndexedDB | Authoritative financial storage |
+| localStorage | UI preferences and metadata |
+| Web Locks API | Cross-tab coordination |
+| BroadcastChannel | Cross-tab synchronization |
+| Service Worker | Offline functionality |
+| Native SVG | Charts and visualizations |
+| Node.js | Local development server |
+| Puppeteer | Browser-based testing |
+
+### Architecture
+
+Ledgexia follows a modular architecture without requiring a frontend framework.
+
+```text
+Ledgexia/
+│
+├── index.html
+├── dashboard.html
+│
+├── css/
+│   ├── components/
+│   └── layout/
+│
+├── js/
+│   ├── core/
+│   ├── data/
+│   ├── accounting/
+│   ├── features/
+│   ├── intelligence/
+│   ├── components/
+│   └── utils/
+│
+├── assets/
+├── scripts/
+├── tests/
+├── docs/
+│
+├── server.mjs
+├── service-worker.js
+├── manifest.json
+└── package.json
+```
+
+### Important Architectural Decisions
+
+**IndexedDB as the source of truth**
+
+Financial records are stored in `LedgexiaDB` version 8, containing 25 object stores.
+
+**Integer minor-unit accounting**
+
+Persisted monetary amounts use integer minor units, such as paise, to avoid floating-point precision problems.
+
+**Double-entry validation**
+
+Financial transactions validate debit and credit equality before persistence.
+
+**Immutable financial history**
+
+Deletions and exclusions use reversal journal entries instead of erasing historical records.
+
+**Cross-tab synchronization**
+
+Web Locks API, fallback leases, BroadcastChannel, and atomic workspace-version updates coordinate application state across browser tabs.
 
 ---
 
-## 9. Installation and Local Development
+## Privacy and Security
+
+Ledgexia follows a local-first data architecture.
+
+- No mandatory user accounts.
+- No mandatory cloud database.
+- No external API dependency for core financial functionality.
+- No analytics service.
+- Financial data stored locally in browser IndexedDB.
+- HTML output escaping to reduce DOM-based XSS risks.
+- CSV formula-injection neutralization.
+- Path-traversal protection in the local development server.
+
+**Important:** Browser IndexedDB data is not encrypted by the application. Users should protect their devices and maintain exported backups.
+
+---
+
+## Backup and Recovery
+
+Ledgexia provides JSON backup and restoration functionality.
+
+- Export authoritative IndexedDB data.
+- Validate backup schemas.
+- Validate monetary values and duplicate identifiers.
+- Validate foreign-key references.
+- Restore validated backups through atomic state replacement.
+- Maintain compatibility with supported legacy backups.
+
+---
+
+## Progressive Web App
+
+Ledgexia includes Progressive Web App capabilities:
+
+- Web App Manifest.
+- Standalone display configuration.
+- Service Worker.
+- Network-first caching strategy.
+- Precached application pages.
+- Offline navigation support.
+
+---
+
+## Getting Started
+
+### Requirements
+
+- Node.js
+- npm
+- Modern Chromium-based browser
+
+### Installation
+
+Clone the repository:
 
 ```bash
-# Install dev/test dependency (Puppeteer)
-npm install
+git clone https://github.com/kunal-patil-2155/Ledgexia.git
+```
 
-# Start the local static server (http://127.0.0.1:8085)
+Navigate into the project:
+
+```bash
+cd Ledgexia
+```
+
+Install development and testing dependencies:
+
+```bash
+npm install
+```
+
+Start the local server:
+
+```bash
 npm start
 ```
 
-Requires a modern Chromium-based browser (or ES-module + IndexedDB + Web Locks capable browser).
+Open:
+
+```text
+http://127.0.0.1:8085
+```
 
 ---
 
-## 10. Backup, Export, Import and Restore
+## Testing
 
-- **Export:** `BackupManager.createBackupAsync()` reads all authoritative IndexedDB v8 stores directly after draining pending writes.
-- **Import / Restore:** `Importer.validateBackupPayload()` validates schemas, minor-unit integers, duplicate IDs, and foreign-key references before `Importer.restoreBackupObject()` atomically replaces state. Legacy backups remain compatible.
+Ledgexia includes automated testing for application functionality, accounting logic, browser behavior, persistence, and security.
 
----
-
-## 11. Privacy and Security
-
-- 100% local-first: no external API calls, no analytics, no user accounts.
-- `FormatUtil.escapeHTML()` prevents DOM XSS; CSV exports neutralize formula injection (`=`, `+`, `-`, `@`); `server.mjs` blocks path traversal.
-- Data is stored unencrypted in browser IndexedDB; users are responsible for device security and exporting JSON backups.
-
----
-
-## 12. Current Limitations
-
-- `CONFIG.ACCOUNTING.DERIVED_BALANCES_ENABLED` is `false` (Stage 3 derived balances are gated off).
-- Multi-currency totals are strictly isolated per currency (no automatic FX rate feed).
-- Investment valuations and other-asset valuations are manually entered.
-
----
-
-## 13. Testing and Verification
-
-Run suites using Node.js against real Chrome + isolated IndexedDB:
+Available commands:
 
 ```bash
 npm run test:security
 npm run test:accounting
 npm run test:idb
-node tests/phase-e1-step2.mjs
-node tests/phase-e2-liabilities.mjs
-node tests/phase-e3-emi.mjs
-node tests/phase-e4-repayment.mjs
-node tests/phase-e5-e6.mjs
+npm run test:browser
+npm run test:foundation
 npm run certify
 ```
 
----
-
-## 14. Project Structure
-
-`index.html`, `*.html` (15 app pages), `css/`, `js/` (`core/`, `data/`, `accounting/`, `features/`, `intelligence/`, `components/`, `utils/`), `assets/`, `scripts/`, `tests/`, `docs/`, `server.mjs`, `manifest.json`, `service-worker.js`.
+Additional test suites are available in the `tests/` directory.
 
 ---
 
-## 15. License
+## Current Limitations
 
-See [LICENSE](LICENSE) in the repository root.
+The current V1.0 release has the following limitations:
+
+- Derived accounting balances remain disabled.
+- Multi-currency totals are isolated by currency.
+- Automatic foreign-exchange rate feeds are not implemented.
+- Investment and other-asset valuations require manual updates.
+- Financial data is stored locally and is not automatically synchronized across devices.
+
+These limitations reflect the current application architecture and release scope.
+
+---
+
+## Screenshots
+
+Application screenshots can be added here to demonstrate the actual interface.
+
+Recommended screenshots:
+- Dashboard
+- Transactions
+- Budget management
+- Investment tracking
+- Net-worth overview
+
+---
+
+## Project Status
+
+**Current Release: V1.0 — Deployed**
+
+The V1.0 application is available through the live deployment.
+
+Further development should be tracked separately from the frozen V1.0 release.
+
+---
+
+## License
+
+This project is distributed under the MIT License.
+
+See [LICENSE](LICENSE) for details.
+
+---
+
+**Built with HTML, CSS, JavaScript, and native browser technologies.**
